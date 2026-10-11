@@ -16,6 +16,24 @@
 
 ---
 
+## 📸 Application Showcase & Screenshots
+
+### 1. Course Discovery Catalog
+<p align="center">
+  <img src="docs/courses_preview.png" alt="EduFlow Course Discovery" width="95%" />
+  <br/>
+  <em>Figure 1: Course Catalog — Category taxonomy filters, sorting, instructor badges, ratings, student counts, and pricing tiers.</em>
+</p>
+
+### 2. Modern Hero Landing Page
+<p align="center">
+  <img src="docs/home_preview.png" alt="EduFlow Landing Page" width="95%" />
+  <br/>
+  <em>Figure 2: Homepage Hero — Modern design system, value proposition, and key learning statistics.</em>
+</p>
+
+---
+
 ## 🌟 Key Features
 
 ### 🎓 Student Experience
@@ -91,22 +109,6 @@ npm install
 Copy `.env.example` to `.env.local` and populate your credentials:
 ```bash
 cp .env.example .env.local
-```
-
-```env
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-
-# Strapi CMS
-NEXT_PUBLIC_STRAPI_URL=http://localhost:1337
-NEXT_PUBLIC_STRAPI_API_TOKEN=your_strapi_api_token
-
-# Firebase Web App Config
-NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 ```
 
 ### 3. Launch Development Server
