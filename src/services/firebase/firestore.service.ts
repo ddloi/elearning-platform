@@ -9,14 +9,20 @@ import {
   updateDoc, 
   deleteDoc, 
   query, 
-  where,
-  orderBy,
-  limit,
   QueryConstraint,
   DocumentData,
   serverTimestamp,
-  increment
 } from 'firebase/firestore';
+
+export interface LeaderboardUser {
+  id: string;
+  uid: string;
+  name: string;
+  displayName: string;
+  photoURL: string | null;
+  points: number;
+  completedCourses: number;
+}
 
 
 
@@ -71,7 +77,7 @@ class FirestoreService {
   /**
    * Create or overwrite a document
    */
-  async setDocument(collectionName: string, id: string, data: any): Promise<void> {
+  async setDocument(collectionName: string, id: string, data: Record<string, unknown>): Promise<void> {
     try {
       const docRef = doc(db, collectionName, id);
       await setDoc(docRef, {
@@ -87,7 +93,7 @@ class FirestoreService {
   /**
    * Update an existing document
    */
-  async updateDocument(collectionName: string, id: string, data: any): Promise<void> {
+  async updateDocument(collectionName: string, id: string, data: Record<string, unknown>): Promise<void> {
     try {
       const docRef = doc(db, collectionName, id);
       await updateDoc(docRef, {
@@ -174,8 +180,8 @@ class FirestoreService {
   /**
    * Get top users for leaderboard
    */
-  async getLeaderboard(limitCount = 100): Promise<any[]> {
-    const result = await authenticatedApi<{ users: any[] }>('/api/leaderboard', {});
+  async getLeaderboard(limitCount = 100): Promise<LeaderboardUser[]> {
+    const result = await authenticatedApi<{ users: LeaderboardUser[] }>('/api/leaderboard', {});
     return result.users.slice(0, limitCount);
   }
 }

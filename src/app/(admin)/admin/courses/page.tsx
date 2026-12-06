@@ -169,7 +169,7 @@ function AdminCoursesContent() {
       <div className="flex gap-3 items-center flex-wrap">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input type="text" placeholder="Tìm tên khóa học..." className="pl-9 h-10 bg-background"
+          <Input type="text" aria-label="Tìm tên khóa học" placeholder="Tìm tên khóa học..." className="pl-9 h-10 bg-background"
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <div className="flex gap-2">
@@ -278,6 +278,7 @@ function AdminCoursesContent() {
                             size="icon"
                             disabled={isActing}
                             className="h-8 w-8 text-destructive hover:bg-destructive/10 border-destructive/20"
+                            aria-label={`Xóa khóa học ${course.title}`}
                             onClick={() => handleDelete(docId, course.title)}
                           >
                             {isDeleting ? <span className="text-xs">...</span> : <Trash2 className="w-4 h-4" />}

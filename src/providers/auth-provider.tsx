@@ -92,7 +92,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, [setUser, setLoading, setInitialized]);
+  }, [setUser, setLoading, setInitialized, router]);
 
   return <>{children}</>;
 }

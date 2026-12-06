@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { createLessonAction, updateLessonAction } from '@/actions/lesson.actions';
+import { slugifyTitle } from '@/lib/security';
+import type { Lesson } from '@/types';
 
-export function LessonFormClient({ courseId, initialData, documentId }: { courseId: string; initialData?: any; documentId?: string }) {
+export function LessonFormClient({ courseId, initialData, documentId }: { courseId: string; initialData?: Partial<Lesson>; documentId?: string }) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +26,7 @@ export function LessonFormClient({ courseId, initialData, documentId }: { course
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    let finalValue: any = value;
+    let finalValue: string | number | boolean = value;
     
     if (type === 'checkbox') {
       finalValue = (e.target as HTMLInputElement).checked;
@@ -51,7 +53,7 @@ export function LessonFormClient({ courseId, initialData, documentId }: { course
       if (documentId) {
         result = await updateLessonAction(documentId, formData, courseId);
       } else {
-        const slug = formData.title.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
+        const slug = slugifyTitle(formData.title);
         result = await createLessonAction({ ...formData, slug, courseId });
       }
 
@@ -60,8 +62,8 @@ export function LessonFormClient({ courseId, initialData, documentId }: { course
       } else {
         setError(result.error || 'Đã có lỗi xảy ra');
       }
-    } catch (err: any) {
-      setError(err.message || 'Đã có lỗi xảy ra');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
     } finally {
       setIsSubmitting(false);
     }

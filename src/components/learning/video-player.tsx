@@ -30,9 +30,13 @@ function seekTo(video: HTMLVideoElement, targetTime: number): boolean {
   return true;
 }
 
-export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }: VideoPlayerProps) {
+export function VideoPlayer(props: VideoPlayerProps) {
+  return <VideoPlayerInner key={props.videoUrl || 'none'} {...props} />;
+}
+
+function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [maxTimeWatched, setMaxTimeWatched] = useState(0);
+  const maxTimeWatchedRef = useRef(0);
   const [hasError, setHasError] = useState(false);
   const hasTriggeredComplete = useRef(false);
   const lastSaveAt = useRef(0);
@@ -43,16 +47,6 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
   useEffect(() => {
     savedTimeRef.current = savedTime;
   }, [savedTime]);
-
-  // Reset khi video URL đổi
-  useEffect(() => {
-    setMaxTimeWatched(0);
-    setHasError(false);
-    hasTriggeredComplete.current = false;
-    lastSaveAt.current = 0;
-    savedTimeRef.current = savedTime;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoUrl]);
 
   /**
    * FIX RACE CONDITION:
@@ -67,7 +61,7 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
     if (video.currentTime < savedTime * 0.5) {
       const didSeek = seekTo(video, savedTime);
       if (didSeek) {
-        setMaxTimeWatched(savedTime);
+        maxTimeWatchedRef.current = Math.max(maxTimeWatchedRef.current, savedTime);
       }
     }
   }, [savedTime]);
@@ -82,7 +76,7 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
     const resumeTo = savedTimeRef.current;
     const didSeek = seekTo(video, resumeTo);
     if (didSeek) {
-      setMaxTimeWatched(resumeTo);
+      maxTimeWatchedRef.current = Math.max(maxTimeWatchedRef.current, resumeTo);
     }
   }, []);
 
@@ -121,12 +115,12 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
     const duration = video.duration;
 
     // Anti-skip
-    if (currentTime > maxTimeWatched + ANTI_SKIP_BUFFER) {
-      video.currentTime = maxTimeWatched;
+    if (currentTime > maxTimeWatchedRef.current + ANTI_SKIP_BUFFER) {
+      video.currentTime = maxTimeWatchedRef.current;
       return;
     }
 
-    setMaxTimeWatched(prev => Math.max(prev, currentTime));
+    maxTimeWatchedRef.current = Math.max(maxTimeWatchedRef.current, currentTime);
 
     // Throttled save
     const now = Date.now();
@@ -142,15 +136,15 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
         onComplete?.();
       }
     }
-  }, [hasError, maxTimeWatched, onTimeUpdate, onComplete]);
+  }, [hasError, onTimeUpdate, onComplete]);
 
   const handleSeeking = useCallback(() => {
     const video = videoRef.current;
     if (!video || hasError) return;
-    if (video.currentTime > maxTimeWatched + ANTI_SKIP_BUFFER) {
-      video.currentTime = maxTimeWatched;
+    if (video.currentTime > maxTimeWatchedRef.current + ANTI_SKIP_BUFFER) {
+      video.currentTime = maxTimeWatchedRef.current;
     }
-  }, [hasError, maxTimeWatched]);
+  }, [hasError]);
 
   /** Lưu ngay khi người dùng tạm dừng */
   const handlePause = useCallback(() => {

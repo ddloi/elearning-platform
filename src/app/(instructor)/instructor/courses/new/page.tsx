@@ -7,14 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
 import { ArrowLeft } from 'lucide-react';
 import { createCourseAction } from '@/actions/course.actions';
-import { useAuthStore } from '@/stores/auth-store';
+import { slugifyTitle } from '@/lib/security';
 
 /**
  * Trang Tạo Khóa Học Mới (Giảng viên): Form điền thông tin để xuất bản một khóa học mới.
  */
 export default function NewCoursePage() {
   const router = useRouter();
-  const { user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -43,7 +42,7 @@ export default function NewCoursePage() {
 
     try {
       // Auto-generate slug from title
-      const slug = formData.title.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
+      const slug = slugifyTitle(formData.title);
       
       const result = await createCourseAction({
         ...formData,
@@ -57,8 +56,8 @@ export default function NewCoursePage() {
       } else {
         setError(result.error || 'Đã có lỗi xảy ra');
       }
-    } catch (err: any) {
-      setError(err.message || 'Đã có lỗi xảy ra');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
     } finally {
       setIsSubmitting(false);
     }
@@ -67,7 +66,7 @@ export default function NewCoursePage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full">
+        <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label="Quay lại" className="rounded-full">
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <div>
@@ -77,7 +76,7 @@ export default function NewCoursePage() {
       </div>
 
       {error && (
-        <div className="bg-destructive/10 border border-destructive text-destructive px-4 py-3 rounded-lg text-sm">
+        <div role="alert" className="bg-destructive/10 border border-destructive text-destructive px-4 py-3 rounded-lg text-sm">
           {error}
         </div>
       )}
@@ -86,8 +85,9 @@ export default function NewCoursePage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="space-y-4">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Tên khóa học *</label>
+              <label htmlFor="course-title" className="text-sm font-medium mb-1.5 block">Tên khóa học *</label>
               <Input
+                id="course-title"
                 name="title"
                 value={formData.title}
                 onChange={handleChange}
@@ -98,8 +98,9 @@ export default function NewCoursePage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Mô tả ngắn</label>
+              <label htmlFor="course-short-description" className="text-sm font-medium mb-1.5 block">Mô tả ngắn</label>
               <Input
+                id="course-short-description"
                 name="shortDescription"
                 value={formData.shortDescription}
                 onChange={handleChange}
@@ -109,8 +110,9 @@ export default function NewCoursePage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Nội dung chi tiết *</label>
+              <label htmlFor="course-description" className="text-sm font-medium mb-1.5 block">Nội dung chi tiết *</label>
               <textarea
+                id="course-description"
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
@@ -123,8 +125,9 @@ export default function NewCoursePage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-sm font-medium mb-1.5 block">Mức độ *</label>
+                <label htmlFor="course-difficulty" className="text-sm font-medium mb-1.5 block">Mức độ *</label>
                 <select
+                  id="course-difficulty"
                   name="difficulty"
                   value={formData.difficulty}
                   onChange={handleChange}
@@ -137,8 +140,9 @@ export default function NewCoursePage() {
               </div>
 
               <div>
-                <label className="text-sm font-medium mb-1.5 block">Thời lượng (phút)</label>
+                <label htmlFor="course-duration" className="text-sm font-medium mb-1.5 block">Thời lượng (phút)</label>
                 <Input
+                  id="course-duration"
                   type="number"
                   name="duration"
                   value={formData.duration}
@@ -150,8 +154,9 @@ export default function NewCoursePage() {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Giá bán (VNĐ) *</label>
+              <label htmlFor="course-price" className="text-sm font-medium mb-1.5 block">Giá bán (VNĐ) *</label>
               <Input
+                id="course-price"
                 type="number"
                 name="price"
                 value={formData.price}

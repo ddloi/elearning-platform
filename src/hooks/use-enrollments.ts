@@ -19,23 +19,26 @@ export interface EnrolledCourseWithProgress {
  */
 export function useEnrollments() {
   const { user } = useAuthStore();
-  const [data, setData] = useState<EnrolledCourseWithProgress[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const uid = user?.uid ?? null;
+  const [state, setState] = useState<{
+    loadedUid: string | null;
+    data: EnrolledCourseWithProgress[];
+    error: string | null;
+  }>({
+    loadedUid: null,
+    data: [],
+    error: null,
+  });
 
   useEffect(() => {
-    if (!user?.uid) {
-      setIsLoading(false);
-      return;
-    }
+    if (!uid) return;
 
-    async function fetchData() {
-      setIsLoading(true);
-      setError(null);
+    let cancelled = false;
+    async function fetchData(targetUid: string) {
       try {
         const [enrollments, allProgress] = await Promise.all([
-          enrollmentService.getEnrolledCourses(user!.uid),
-          enrollmentService.getAllProgress(user!.uid),
+          enrollmentService.getEnrolledCourses(targetUid),
+          enrollmentService.getAllProgress(targetUid),
         ]);
 
         const progressMap = new Map<string, CourseProgress>(
@@ -55,7 +58,7 @@ export function useEnrollments() {
 
             const progress = progressMap.get(enrollment.courseId) ?? null;
             const totalLessons = course?.lessons?.length ?? 0;
-            
+
             // Filter completed lessons so only valid unique lessons for this course are counted
             const validCompletedCount = course?.lessons && course.lessons.length > 0
               ? new Set(
@@ -72,16 +75,26 @@ export function useEnrollments() {
           })
         );
 
-        setData(withCourses);
-      } catch (err: any) {
-        setError(err.message ?? 'Không thể tải danh sách khóa học');
-      } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setState({ loadedUid: targetUid, data: withCourses, error: null });
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          const message = err instanceof Error ? err.message : 'Không thể tải danh sách khóa học';
+          setState({ loadedUid: targetUid, data: [], error: message });
+        }
       }
     }
 
-    fetchData();
-  }, [user?.uid]);
+    fetchData(uid);
+    return () => {
+      cancelled = true;
+    };
+  }, [uid]);
 
-  return { data, isLoading, error };
+  return {
+    data: uid && state.loadedUid === uid ? state.data : [],
+    isLoading: Boolean(uid) && state.loadedUid !== uid,
+    error: uid && state.loadedUid === uid ? state.error : null,
+  };
 }

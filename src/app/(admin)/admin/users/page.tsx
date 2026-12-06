@@ -37,10 +37,10 @@ export default function AdminUsersPage() {
   const [formLoading, setFormLoading] = useState(false);
   const [formSuccess, setFormSuccess] = useState('');
 
-  const fetchUsers = async () => {
+  const reloadUsers = async () => {
     try {
       setLoading(true);
-      let data = await firestoreService.getDocuments<UserProfile>('users');
+      const data = await firestoreService.getDocuments<UserProfile>('users');
 
       // Don't show admin account in the list
       setUsers(data.filter(u => u.role !== 'admin'));
@@ -51,7 +51,27 @@ export default function AdminUsersPage() {
     }
   };
 
-  useEffect(() => { fetchUsers(); }, []);
+  useEffect(() => {
+    let cancelled = false;
+    async function loadInitialUsers() {
+      try {
+        const data = await firestoreService.getDocuments<UserProfile>('users');
+        if (!cancelled) {
+          setUsers(data.filter(u => u.role !== 'admin'));
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    loadInitialUsers();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleToggleLock = async (userId: string, currentStatus: string) => {
     const newStatus = currentStatus === 'active' ? 'locked' : 'active';
@@ -107,9 +127,9 @@ export default function AdminUsersPage() {
       );
       setFormSuccess(`Đã tạo tài khoản giảng viên cho ${formData.name} thành công!`);
       setFormData({ name: '', email: '', password: '' });
-      fetchUsers(); // Refresh list
-    } catch (err: any) {
-      setFormError(err.message || 'Tạo tài khoản thất bại.');
+      await reloadUsers(); // Refresh list
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'Tạo tài khoản thất bại.');
     } finally {
       setFormLoading(false);
     }
@@ -141,6 +161,8 @@ export default function AdminUsersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
           <Card className="w-full max-w-md p-6 shadow-2xl border border-border/50 rounded-3xl space-y-5 relative">
             <button
+              type="button"
+              aria-label="Đóng biểu mẫu"
               onClick={() => setShowForm(false)}
               className="absolute top-4 right-4 text-muted-foreground hover:text-foreground"
             >
@@ -154,20 +176,21 @@ export default function AdminUsersPage() {
             </div>
 
             {formError && (
-              <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-xl p-3">
+              <div role="alert" className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-xl p-3">
                 {formError}
               </div>
             )}
             {formSuccess && (
-              <div className="bg-success/10 border border-success/30 text-success text-sm rounded-xl p-3">
+              <div role="status" className="bg-success/10 border border-success/30 text-success text-sm rounded-xl p-3">
                 {formSuccess}
               </div>
             )}
 
             <form onSubmit={handleCreateInstructor} className="space-y-4">
               <div>
-                <label className="text-sm font-medium mb-1 block">Họ và tên Giảng viên</label>
+                <label htmlFor="instructor-name" className="text-sm font-medium mb-1 block">Họ và tên Giảng viên</label>
                 <Input
+                  id="instructor-name"
                   placeholder="Nguyễn Văn A"
                   value={formData.name}
                   onChange={e => setFormData(p => ({ ...p, name: e.target.value }))}
@@ -175,8 +198,9 @@ export default function AdminUsersPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium mb-1 block">Email Giảng viên</label>
+                <label htmlFor="instructor-email" className="text-sm font-medium mb-1 block">Email Giảng viên</label>
                 <Input
+                  id="instructor-email"
                   type="email"
                   placeholder="instructor@elearning.com"
                   value={formData.email}
@@ -185,17 +209,23 @@ export default function AdminUsersPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium mb-1 block">Mật khẩu khởi tạo</label>
+                <label htmlFor="instructor-password" className="text-sm font-medium mb-1 block">Mật khẩu khởi tạo</label>
                 <div className="relative">
                   <Input
+                    id="instructor-password"
                     type={showPass ? 'text' : 'password'}
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder="Tối thiểu 12 ký tự"
                     value={formData.password}
                     onChange={e => setFormData(p => ({ ...p, password: e.target.value }))}
                     disabled={formLoading}
                     className="pr-10"
                   />
-                  <button type="button" onClick={() => setShowPass(v => !v)} className="absolute right-3 top-2.5 text-muted-foreground">
+                  <button
+                    type="button"
+                    aria-label={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    onClick={() => setShowPass(v => !v)}
+                    className="absolute right-3 top-2.5 text-muted-foreground"
+                  >
                     {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
@@ -231,6 +261,7 @@ export default function AdminUsersPage() {
         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
         <Input
           type="text"
+          aria-label="Tìm theo tên hoặc email"
           placeholder="Tìm theo tên hoặc email..."
           className="pl-9 h-10 bg-background"
           value={search}

@@ -28,7 +28,7 @@ class CoursesApi {
     }
 
     try {
-      const filters: Record<string, any> = {};
+      const filters: Record<string, unknown> = {};
       if (params.search) {
         filters['$or'] = [
           { title: { $containsi: params.search } },

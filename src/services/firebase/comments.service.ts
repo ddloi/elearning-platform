@@ -5,9 +5,8 @@ import {
   deleteDoc,
   doc, 
   serverTimestamp, 
-  query, 
-  where, 
-  orderBy, 
+  query,
+  where,
   onSnapshot,
   updateDoc,
   arrayUnion,
@@ -86,7 +85,7 @@ export class CommentsService {
     try {
       // Remove undefined values to avoid Firestore crash
       const cleanedInput = Object.fromEntries(
-        Object.entries(input).filter(([_, v]) => v !== undefined)
+        Object.entries(input).filter(([, v]) => v !== undefined)
       );
 
       const docRef = await addDoc(collection(db, this.collectionName), {

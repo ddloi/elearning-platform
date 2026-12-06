@@ -47,7 +47,7 @@ export function Testimonials() {
 
               {/* Quote */}
               <p className="text-sm text-foreground leading-relaxed flex-1">
-                "{testimonial.content}"
+                &ldquo;{testimonial.content}&rdquo;
               </p>
 
               {/* Author */}

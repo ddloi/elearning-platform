@@ -28,6 +28,7 @@ export function DeleteCourseButton({ documentId, title }: { documentId: string; 
       disabled={isDeleting}
       className="rounded-xl text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/20"
       title="Xóa khóa học"
+      aria-label={`Xóa khóa học ${title}`}
     >
       <Trash2 className="w-4 h-4" />
     </Button>

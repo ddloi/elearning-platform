@@ -6,11 +6,38 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Users, BookOpen, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { firestoreService } from '@/services/firebase/firestore.service';
+import { parseFirestoreDate, type FirestoreDateLike } from '@/services/firebase/enrollment.service';
+import type { Course } from '@/types';
 import { loadManagedCourses } from './reports/report-utils';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as PieTooltip, Legend, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as LineTooltip } from 'recharts';
 import { LoadingSkeleton } from '@/components/shared/loading-skeleton';
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#ffc658'];
+
+interface AdminEnrollmentDoc {
+  id: string;
+  enrolledAt?: FirestoreDateLike;
+  createdAt?: FirestoreDateLike;
+}
+
+interface AdminUserDoc {
+  id: string;
+  name?: string;
+  displayName?: string;
+  email?: string;
+  role?: string;
+  createdAt?: FirestoreDateLike;
+}
+
+interface CategoryDatum {
+  name: string;
+  value: number;
+}
+
+interface RevenueDatum {
+  name: string;
+  enrollments: number;
+}
 
 /**
  * Trang Tổng Quan (Admin): Thống kê toàn hệ thống (tổng user, tổng doanh thu, khóa học mới).
@@ -26,27 +53,28 @@ export default function AdminDashboardOverview() {
     drafts: 0
   });
   
-  const [categoryData, setCategoryData] = useState<any[]>([]);
-  const [revenueData, setRevenueData] = useState<any[]>([]);
-  const [pendingCourses, setPendingCourses] = useState<any[]>([]);
-  const [recentUsers, setRecentUsers] = useState<any[]>([]);
+  const [categoryData, setCategoryData] = useState<CategoryDatum[]>([]);
+  const [revenueData, setRevenueData] = useState<RevenueDatum[]>([]);
+  const [pendingCourses, setPendingCourses] = useState<Course[]>([]);
+  const [recentUsers, setRecentUsers] = useState<AdminUserDoc[]>([]);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
         // 1. Fetch Users from Firebase
-        const users = await firestoreService.getDocuments('users');
+        const users = await firestoreService.getDocuments<AdminUserDoc>('users');
         
         // 2. Fetch Enrollments for Revenue
-        const enrollments = await firestoreService.getCollectionGroupDocuments<any>('enrollments');
+        const enrollments = await firestoreService.getCollectionGroupDocuments<AdminEnrollmentDoc>('enrollments');
 
         
         const courses = await loadManagedCourses();
         const drafts = courses.filter(course => !course.isPublished);
         setPendingCourses(drafts.slice(0, 5));
-        const dateValue = (value: any) => value?.toMillis?.() || (value ? new Date(value).getTime() : 0);
-        setRecentUsers(users.filter(user => (user as any).role !== 'admin').sort((a, b) => dateValue((b as any).createdAt) - dateValue((a as any).createdAt)).slice(0, 5));
-        setStats({ users: users.filter(user => (user as any).role !== 'admin').length, courses: courses.length, enrollments: enrollments.length, drafts: drafts.length });
+        const dateValue = (value: FirestoreDateLike) => parseFirestoreDate(value).getTime();
+        const nonAdminUsers = users.filter(user => user.role !== 'admin');
+        setRecentUsers([...nonAdminUsers].sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt)).slice(0, 5));
+        setStats({ users: nonAdminUsers.length, courses: courses.length, enrollments: enrollments.length, drafts: drafts.length });
         const categories = new Map<string, number>();
         courses.forEach(course => { const name = course.category?.name || 'Chưa phân loại'; categories.set(name, (categories.get(name) || 0) + 1); });
         setCategoryData([...categories].map(([name, value]) => ({ name, value })));
@@ -59,11 +87,12 @@ export default function AdminDashboardOverview() {
           const key = `T${d.getMonth() + 1}/${d.getFullYear().toString().slice(2)}`;
           monthlyData[key] = { enrollments: 0 };
         }
-        enrollments.forEach((e: any) => {
+        enrollments.forEach((e) => {
           // Fallback to createdAt if enrolledAt is missing, but typically it is enrolledAt
-          const timeVal = e.enrolledAt || e.createdAt;
-          const ts = timeVal?.toDate?.() || (timeVal ? new Date(timeVal) : null);
-          if (ts) {
+          const timeVal = e.enrolledAt ?? e.createdAt;
+          if (!timeVal) return;
+          const ts = parseFirestoreDate(timeVal);
+          if (ts.getTime() > 0) {
             const key = `T${ts.getMonth() + 1}/${ts.getFullYear().toString().slice(2)}`;
             if (monthlyData[key]) {
               monthlyData[key].enrollments += 1;
@@ -200,7 +229,7 @@ export default function AdminDashboardOverview() {
                 Không có khóa học nào chờ duyệt!
               </div>
             ) : (
-              pendingCourses.map((c: any) => (
+              pendingCourses.map((c) => (
                 <div key={c.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-sm truncate">{c.title}</div>
@@ -230,7 +259,7 @@ export default function AdminDashboardOverview() {
             {recentUsers.length === 0 ? (
               <div className="text-center py-6 text-muted-foreground text-sm">Chưa có thành viên nào.</div>
             ) : (
-              recentUsers.map((u: any) => (
+              recentUsers.map((u) => (
                 <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
                     {(u.name || u.email || '?')[0].toUpperCase()}

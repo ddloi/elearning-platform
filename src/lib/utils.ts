@@ -35,7 +35,13 @@ const COURSE_IMAGES: Record<string, string> = {
   'ui-ux-design-masterclass-10': 'https://images.unsplash.com/photo-1507238691740-187a5b1d37b8?q=80&w=800&auto=format&fit=crop',
 };
 
-export function getCourseImage(course: any): string {
+export function getCourseImage(
+  course?: {
+    thumbnail?: { url?: string | null } | null;
+    imageUrl?: string | null;
+    slug?: string | null;
+  } | null
+): string {
   if (course?.thumbnail?.url) return course.thumbnail.url;
   if (course?.imageUrl) return course.imageUrl;
   if (course?.slug && COURSE_IMAGES[course.slug]) return COURSE_IMAGES[course.slug];

@@ -8,6 +8,7 @@ import { MessageSquare, CheckCircle, Clock } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { commentsService } from '@/services/firebase/comments.service';
 import type { Comment } from '@/types';
+import { parseFirestoreDate, type FirestoreDateLike } from '@/services/firebase/enrollment.service';
 import { formatDistanceToNow } from 'date-fns';
 import { vi } from 'date-fns/locale';
 
@@ -57,10 +58,11 @@ export default function InstructorCommentsPage() {
     }
   };
 
-  const formatTime = (timestamp: any) => {
+  const formatTime = (timestamp: FirestoreDateLike) => {
     if (!timestamp) return 'Vừa xong';
     try {
-      const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+      const date = parseFirestoreDate(timestamp);
+      if (date.getTime() === 0) return 'Vừa xong';
       return formatDistanceToNow(date, { addSuffix: true, locale: vi });
     } catch {
       return 'Vừa xong';

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Search, Users, BookOpen, TrendingUp } from 'lucide-react';
@@ -30,6 +31,21 @@ interface StudentRow {
   totalLessons: number;
 }
 
+interface FirestoreStudentDoc {
+  id: string;
+  uid?: string;
+  role?: string;
+  name?: string;
+  displayName?: string;
+  email?: string;
+  photoURL?: string;
+}
+
+interface FirestoreEnrollmentDoc {
+  id: string;
+  courseId: string;
+}
+
 /**
  * Trang Quản Lý Học Viên (Giảng viên): Hiển thị thống kê học viên từ Strapi.
  * Do giới hạn Firestore rules, danh sách học viên chi tiết cần backend riêng.
@@ -54,7 +70,7 @@ export default function InstructorStudentsPage() {
           pagination: { pageSize: 100 },
         }, { cache: 'no-store' });
 
-        const data: CourseStats[] = (res.data || []).map((c: any) => ({
+        const data: CourseStats[] = (res.data || []).map((c) => ({
           id: String(c.id),
           documentId: c.documentId || String(c.id),
           title: c.title,
@@ -69,23 +85,24 @@ export default function InstructorStudentsPage() {
         // Instructors rely on Strapi's totalStudents field instead.
         if (user?.role === 'admin') {
           try {
-            const users = await firestoreService.getDocuments<any>('users');
+            const users = await firestoreService.getDocuments<FirestoreStudentDoc>('users');
             const rows: StudentRow[] = [];
 
             await Promise.all(
               users
-                .filter((u: any) => u.role === 'student')
-                .map(async (u: any) => {
+                .filter((u) => u.role === 'student')
+                .map(async (u) => {
                   try {
-                    const enrollments = await firestoreService.getDocuments<any>(`users/${u.uid || u.id}/enrollments`);
+                    const studentUid = u.uid || u.id;
+                    const enrollments = await firestoreService.getDocuments<FirestoreEnrollmentDoc>(`users/${studentUid}/enrollments`);
                     for (const enroll of enrollments) {
                       const courseInfo = data.find(c => c.slug === enroll.courseId || c.documentId === enroll.courseId);
                       if (!courseInfo) continue;
-                      const progress = await enrollmentService.getCourseProgress(u.uid || u.id, enroll.courseId);
+                      const progress = await enrollmentService.getCourseProgress(studentUid, enroll.courseId);
                       rows.push({
-                        uid: u.uid || u.id,
-                        name: u.name || u.displayName || u.email,
-                        email: u.email,
+                        uid: studentUid,
+                        name: u.name || u.displayName || u.email || 'Học viên',
+                        email: u.email || '',
                         photoURL: u.photoURL,
                         courseTitle: courseInfo.title,
                         courseSlug: courseInfo.slug,
@@ -113,7 +130,7 @@ export default function InstructorStudentsPage() {
     }
 
     loadData();
-  }, [user?.uid]);
+  }, [user?.uid, user?.role]);
 
   const totalStudents = courses.reduce((sum, c) => sum + c.totalStudents, 0);
 
@@ -170,6 +187,7 @@ export default function InstructorStudentsPage() {
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
+            aria-label="Tìm tên học viên hoặc khóa học"
             placeholder="Tìm tên học viên hoặc khóa học..."
             className="pl-9 h-10 bg-background"
             value={search}
@@ -201,9 +219,9 @@ export default function InstructorStudentsPage() {
                 return (
                   <div key={`${student.uid}-${student.courseSlug}-${idx}`} className="p-4 grid grid-cols-4 items-center gap-4 hover:bg-muted/10 transition-colors">
                     <div className="col-span-2 flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-primary/10 overflow-hidden flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
                         {student.photoURL ? (
-                          <img src={student.photoURL} alt={student.name} className="w-full h-full rounded-full object-cover" />
+                          <Image src={student.photoURL} alt={student.name} width={36} height={36} unoptimized className="w-full h-full rounded-full object-cover" />
                         ) : (
                           student.name?.charAt(0)?.toUpperCase() || 'U'
                         )}

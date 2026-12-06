@@ -23,6 +23,31 @@ function downloadCSV(filename: string, rows: Record<string, unknown>[]) {
 /**
  * Trang Báo Cáo (Admin): Xem các báo cáo doanh thu, lượt truy cập chi tiết của nền tảng.
  */
+import { parseFirestoreDate, type FirestoreDateLike } from '@/services/firebase/enrollment.service';
+
+interface ReportEnrollmentDoc {
+  courseId?: string;
+  mode?: string;
+  status?: string;
+  enrolledAt?: FirestoreDateLike;
+  createdAt?: FirestoreDateLike;
+}
+
+interface ReportUserDoc {
+  name?: string;
+  displayName?: string;
+  email?: string;
+  role?: string;
+  status?: string;
+  createdAt?: FirestoreDateLike;
+}
+
+function formatReportDate(value: FirestoreDateLike): string {
+  if (!value) return '';
+  const parsed = parseFirestoreDate(value);
+  return parsed.getTime() > 0 ? parsed.toLocaleDateString('vi-VN') : '';
+}
+
 export default function AdminReportsPage() {
   const [exporting, setExporting] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -37,19 +62,19 @@ export default function AdminReportsPage() {
     setExporting('revenue'); setError(''); setSuccess(null);
     try {
       // Fetch enrollments using collection group
-      const enrollments = await firestoreService.getCollectionGroupDocuments<any>('enrollments');
+      const enrollments = await firestoreService.getCollectionGroupDocuments<ReportEnrollmentDoc>('enrollments');
       
       const courses = await loadManagedCourses();
       const courseMap = new Map(courses.flatMap(course => [[course.slug, course], [String(course.documentId || course.id), course]] as const));
 
       const rows = enrollments.map(e => {
-        const course = courseMap.get(e.courseId);
-        const timeVal = e.enrolledAt || e.createdAt;
+        const course = e.courseId ? courseMap.get(e.courseId) : undefined;
+        const timeVal = e.enrolledAt ?? e.createdAt;
         return {
           'Mã Khóa học': e.courseId || '',
           'Tên Khóa học': course?.title || 'Không rõ',
           'Hình thức đăng ký': e.mode === 'demo' ? 'Trải nghiệm' : e.mode === 'free' ? 'Miễn phí' : 'Chưa xác định',
-          'Ngày đăng ký': timeVal?.toDate?.()?.toLocaleDateString('vi-VN') || timeVal || '',
+          'Ngày đăng ký': formatReportDate(timeVal),
           'Trạng thái': e.status || 'active',
         };
       });
@@ -65,7 +90,7 @@ export default function AdminReportsPage() {
   const handleExportUsers = async () => {
     setExporting('users'); setError(''); setSuccess(null);
     try {
-      const users = await firestoreService.getDocuments<any>('users');
+      const users = await firestoreService.getDocuments<ReportUserDoc>('users');
       const rows = users
         .filter(u => u.role !== 'admin')
         .map(u => ({
@@ -73,7 +98,7 @@ export default function AdminReportsPage() {
           'Email': u.email || '',
           'Vai trò': u.role === 'instructor' ? 'Giảng viên' : 'Học viên',
           'Trạng thái': u.status === 'locked' ? 'Bị khóa' : 'Hoạt động',
-          'Ngày tham gia': u.createdAt?.toDate?.()?.toLocaleDateString('vi-VN') || u.createdAt || '',
+          'Ngày tham gia': formatReportDate(u.createdAt),
         }));
       downloadCSV('danh-sach-nguoi-dung.csv', rows);
       showSuccess('users');

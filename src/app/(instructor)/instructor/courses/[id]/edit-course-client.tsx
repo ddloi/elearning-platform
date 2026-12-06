@@ -36,7 +36,7 @@ export function EditCourseClient({ course }: { course: Course }) {
     setIsSubmitting(true);
 
     try {
-      const docId = (course as any).documentId || course.id;
+      const docId = String(course.documentId || course.id);
       const result = await updateCourseAction(docId, formData);
 
       if (result.success) {
@@ -44,8 +44,8 @@ export function EditCourseClient({ course }: { course: Course }) {
       } else {
         setError(result.error || 'Đã có lỗi xảy ra');
       }
-    } catch (err: any) {
-      setError(err.message || 'Đã có lỗi xảy ra');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
     } finally {
       setIsSubmitting(false);
     }
@@ -56,8 +56,9 @@ export function EditCourseClient({ course }: { course: Course }) {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Tên khóa học *</label>
+            <label htmlFor="edit-course-title" className="text-sm font-medium mb-1.5 block">Tên khóa học *</label>
             <Input
+              id="edit-course-title"
               name="title"
               value={formData.title}
               onChange={handleChange}
@@ -67,8 +68,9 @@ export function EditCourseClient({ course }: { course: Course }) {
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Mô tả ngắn</label>
+            <label htmlFor="edit-course-short-description" className="text-sm font-medium mb-1.5 block">Mô tả ngắn</label>
             <Input
+              id="edit-course-short-description"
               name="shortDescription"
               value={formData.shortDescription}
               onChange={handleChange}
@@ -77,8 +79,9 @@ export function EditCourseClient({ course }: { course: Course }) {
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Nội dung chi tiết *</label>
+            <label htmlFor="edit-course-description" className="text-sm font-medium mb-1.5 block">Nội dung chi tiết *</label>
             <textarea
+              id="edit-course-description"
               name="description"
               value={formData.description}
               onChange={handleChange}
@@ -90,8 +93,9 @@ export function EditCourseClient({ course }: { course: Course }) {
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Mức độ *</label>
+              <label htmlFor="edit-course-difficulty" className="text-sm font-medium mb-1.5 block">Mức độ *</label>
               <select
+                id="edit-course-difficulty"
                 name="difficulty"
                 value={formData.difficulty}
                 onChange={handleChange}
@@ -104,8 +108,9 @@ export function EditCourseClient({ course }: { course: Course }) {
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Thời lượng (phút)</label>
+              <label htmlFor="edit-course-duration" className="text-sm font-medium mb-1.5 block">Thời lượng (phút)</label>
               <Input
+                id="edit-course-duration"
                 type="number"
                 name="duration"
                 value={formData.duration}
@@ -117,8 +122,9 @@ export function EditCourseClient({ course }: { course: Course }) {
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Giá bán (VNĐ) *</label>
+            <label htmlFor="edit-course-price" className="text-sm font-medium mb-1.5 block">Giá bán (VNĐ) *</label>
             <Input
+              id="edit-course-price"
               type="number"
               name="price"
               value={formData.price}
@@ -130,7 +136,7 @@ export function EditCourseClient({ course }: { course: Course }) {
           </div>
         </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-4 border-t border-border">
           <Button type="button" variant="outline" onClick={() => router.back()} className="h-10 px-6 rounded-xl">
