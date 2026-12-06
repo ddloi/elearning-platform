@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CourseDetailHero } from "@/components/course/course-detail-hero";
 import { Curriculum } from "@/components/course/curriculum";
@@ -20,6 +21,26 @@ function descriptionText(value: string): string {
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">");
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const course = await coursesApi.getCourseBySlug(slug);
+    if (!course) return { title: "Không tìm thấy khóa học" };
+    return {
+      title: course.title,
+      description:
+        course.shortDescription ||
+        "Khám phá lộ trình bài học, giảng viên và đánh giá học viên trên EduFlow.",
+    };
+  } catch {
+    return { title: "Khóa học" };
+  }
 }
 
 export default async function CourseDetailPage({

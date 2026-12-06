@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { ArrowRight, BookOpen, CircleAlert } from 'lucide-react';
 import type { EnrolledCourseWithProgress } from '@/hooks/use-enrollments';
+import { resolveResumeLesson } from '@/lib/learning-resume';
 
-export function lessonHref(item: EnrolledCourseWithProgress): string {
+export function lessonHref(item: EnrolledCourseWithProgress, lastVisitedSlug?: string | null): string {
   const course = item.course;
   if (!course) return '/my-courses';
-  const current = course.lessons?.find(lesson => String(lesson.id) === String(item.progress?.currentLessonId) || lesson.slug === item.progress?.currentLessonId);
-  const slug = current?.slug ?? course.lessons?.[0]?.slug;
-  return slug ? `/learn/${course.slug}/${slug}` : `/courses/${course.slug}`;
+  const target = resolveResumeLesson(course.lessons, item.progress, lastVisitedSlug);
+  return target?.slug ? `/learn/${course.slug}/${target.slug}` : `/courses/${course.slug}`;
 }
 
 export function LearningSkeleton() {

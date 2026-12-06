@@ -1,16 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Award, BookOpen, Check, Heart, Play, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEnrollments, type EnrolledCourseWithProgress } from '@/hooks/use-enrollments';
 import { parseFirestoreDate } from '@/services/firebase/enrollment.service';
+import { getLastVisitedLessonSlug, resolveResumeLesson } from '@/lib/learning-resume';
 import { useFavoritesStore } from '@/stores/favorites-store';
 import { coursesApi } from '@/services/api/courses.api';
 import { CourseGrid } from '@/components/course/course-grid';
 import type { CourseCard } from '@/types';
 import { LearningError, LearningRow, LearningSkeleton, lessonHref } from './learning-ui';
+
+const subscribeNoop = () => () => {};
 
 function accessedAt(item: EnrolledCourseWithProgress): number {
   const date = parseFirestoreDate(item.progress?.lastAccessedAt);
@@ -41,8 +44,11 @@ export default function DashboardOverviewPage() {
     return () => { active = false; };
   }, [favoritesByUser, user?.uid]);
 
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const ongoing = data.filter(item => item.course && item.progressPercent < 100).sort((a, b) => accessedAt(b) - accessedAt(a));
   const next = ongoing[0];
+  const nextLastVisited = mounted && next?.course ? getLastVisitedLessonSlug(next.course.slug, user?.uid) : null;
+  const nextLesson = next?.course ? resolveResumeLesson(next.course.lessons, next.progress, nextLastVisited) : null;
   const completed = data.filter(item => item.progressPercent === 100).length;
   const lessons = data.reduce((sum, item) => sum + item.completedLessonCount, 0);
   const favoriteCount = (favoritesByUser[user?.uid ?? 'guest'] ?? []).length;
@@ -52,9 +58,9 @@ export default function DashboardOverviewPage() {
     {error ? <LearningError message={error} /> : isLoading ? <LearningSkeleton /> : <>
       <section aria-labelledby="continue-heading" className="relative overflow-hidden rounded-3xl bg-[oklch(0.46_0.19_266)] p-6 text-white sm:p-8 lg:p-10">
         <div aria-hidden="true" className="pointer-events-none absolute -right-6 -top-10 size-56 rounded-full border-[32px] border-white/10" />
-        <div className="relative max-w-2xl"><span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-sm"><Sparkles className="size-4" />{next ? 'Tiếp nối hành trình' : completed > 0 ? 'Sẵn sàng cho thử thách mới?' : 'Góc nhỏ cho những bước tiến lớn'}</span><h2 id="continue-heading" className="text-2xl font-bold leading-snug sm:text-3xl">{next?.course?.title ?? (completed > 0 ? 'Bạn đã hoàn thành các khóa học hiện tại.' : 'Bắt đầu với điều khiến bạn tò mò.')}</h2><p className="mt-3 max-w-lg text-sm leading-relaxed text-white/90 sm:text-base">{next ? `${next.completedLessonCount} / ${next.course?.lessons?.length ?? 0} bài học đã hoàn thành. Dành một chút thời gian cho mục tiêu của bạn hôm nay.` : 'Khám phá khóa học phù hợp, lưu lại điều yêu thích và học theo nhịp của riêng mình.'}</p>
+        <div className="relative max-w-2xl"><span className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-sm"><Sparkles className="size-4" />{next ? 'Tiếp nối hành trình' : completed > 0 ? 'Sẵn sàng cho thử thách mới?' : 'Góc nhỏ cho những bước tiến lớn'}</span><h2 id="continue-heading" className="text-2xl font-bold leading-snug sm:text-3xl">{next?.course?.title ?? (completed > 0 ? 'Bạn đã hoàn thành các khóa học hiện tại.' : 'Bắt đầu với điều khiến bạn tò mò.')}</h2>{nextLesson && <p className="mt-2 text-sm font-medium text-white/95">Bài tiếp theo: {nextLesson.title}</p>}<p className="mt-3 max-w-lg text-sm leading-relaxed text-white/90 sm:text-base">{next ? `${next.completedLessonCount} / ${next.course?.lessons?.length ?? 0} bài học đã hoàn thành. Dành một chút thời gian cho mục tiêu của bạn hôm nay.` : 'Khám phá khóa học phù hợp, lưu lại điều yêu thích và học theo nhịp của riêng mình.'}</p>
         {next && <div className="mt-5 flex max-w-md items-center gap-3"><div role="progressbar" aria-label="Tiến độ khóa đang học" aria-valuenow={next.progressPercent} aria-valuemin={0} aria-valuemax={100} className="h-2 flex-1 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${next.progressPercent}%` }} /></div><span className="text-sm font-semibold">{next.progressPercent}%</span></div>}
-        <Link href={next ? lessonHref(next) : '/courses'} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 font-semibold text-[oklch(0.34_0.15_264)] transition-transform hover:-translate-y-0.5 motion-reduce:transform-none"><Play className="size-4" />{next ? next.progressPercent > 0 ? 'Tiếp tục học' : 'Bắt đầu bài đầu tiên' : 'Tìm khóa học đầu tiên'}</Link></div>
+        <Link href={next ? lessonHref(next, nextLastVisited) : '/courses'} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 font-semibold text-[oklch(0.34_0.15_264)] transition-transform hover:-translate-y-0.5 motion-reduce:transform-none"><Play className="size-4" />{next ? next.progressPercent > 0 ? 'Tiếp tục học' : 'Bắt đầu bài đầu tiên' : 'Tìm khóa học đầu tiên'}</Link></div>
       </section>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-6 rounded-2xl border border-border bg-background p-5 sm:grid-cols-4 sm:p-6">
         {[{ label: 'Khóa đã đăng ký', value: data.length, icon: BookOpen, tone: 'blue' }, { label: 'Bài đã hoàn thành', value: lessons, icon: Check, tone: 'mint' }, { label: 'Khóa đã hoàn thành', value: completed, icon: Award, tone: 'peach' }, { label: 'Khóa yêu thích', value: favoriteCount, icon: Heart, tone: 'lilac' }].map(({ label, value, icon: Icon, tone }) => <div key={label} className="flex items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={{ background: `var(--surface-${tone})`, color: `var(--ink-${tone})` }}><Icon className="size-5" /></span><div><dd className="text-2xl font-bold tabular-nums">{value}</dd><dt className="mt-0.5 text-xs text-muted-foreground">{label}</dt></div></div>)}

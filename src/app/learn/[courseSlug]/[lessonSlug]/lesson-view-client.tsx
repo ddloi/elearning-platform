@@ -3,17 +3,56 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { PlayCircle, CheckCircle, FileText, HelpCircle, ArrowLeft, ArrowRight, BookOpen, Trophy, Download } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle,
+  Download,
+  FileText,
+  HelpCircle,
+  Keyboard,
+  ListVideo,
+  Maximize2,
+  Minimize2,
+  PlayCircle,
+  Trophy,
+} from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useAuthStore } from '@/stores/auth-store';
 import { enrollmentService } from '@/services/firebase/enrollment.service';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NotesPanel } from '@/components/learning/notes-panel';
 import { CommentsPanel } from '@/components/learning/comments-panel';
-import { VideoPlayer } from '@/components/learning/video-player';
+import { PLAYBACK_RATES, VideoPlayer, type VideoPlayerHandle } from '@/components/learning/video-player';
 import { useVideoProgress } from '@/hooks/use-video-progress';
+import { saveLastVisitedLessonSlug } from '@/lib/learning-resume';
 import { cn } from '@/lib/utils';
 import type { Course, Lesson } from '@/types';
+
+const THEATER_STORAGE_KEY = 'eduflow:theater-mode';
+
+const LEARNING_SHORTCUTS = [
+  { keys: 'Space / K', label: 'Phát hoặc tạm dừng video' },
+  { keys: 'J / ←', label: 'Tua lùi 10 giây' },
+  { keys: 'L / →', label: 'Tua tới 10 giây' },
+  { keys: '< / >', label: 'Giảm / tăng tốc độ phát' },
+  { keys: 'M', label: 'Bật / tắt tiếng' },
+  { keys: 'F', label: 'Toàn màn hình' },
+  { keys: 'T', label: 'Bật / tắt chế độ rạp phim' },
+  { keys: 'N', label: 'Ghi chú nhanh theo mốc video' },
+  { keys: 'Shift + N', label: 'Chuyển sang bài tiếp theo' },
+  { keys: 'Shift + P', label: 'Quay lại bài trước' },
+  { keys: '?', label: 'Mở bảng phím tắt' },
+] as const;
 
 interface LessonViewClientProps {
   course: Course;
@@ -41,10 +80,16 @@ export function LessonViewClient({
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [savedTime, setSavedTime] = useState(0);
   const [progressError, setProgressError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'playlist' | 'notes' | 'comments'>('playlist');
+  const [theaterMode, setTheaterMode] = useState(false);
+  const [mobilePlaylistOpen, setMobilePlaylistOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [noteCaptureSignal, setNoteCaptureSignal] = useState(0);
   // Trạng thái thông báo khóa học bị xóa
   const [isCourseRemoved, setIsCourseRemoved] = useState(false);
   const [countdown, setCountdown] = useState(5);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const videoPlayerRef = useRef<VideoPlayerHandle>(null);
 
   const lessonId = currentLesson.id.toString();
   const { getSavedTime, saveTime, clearSavedTime } = useVideoProgress(user?.uid, lessonId);
@@ -145,6 +190,136 @@ export function LessonViewClient({
     [saveTime]
   );
 
+  const getVideoCurrentTime = useCallback(() => videoPlayerRef.current?.getCurrentTime() ?? 0, []);
+  const handleSeekTo = useCallback((seconds: number) => videoPlayerRef.current?.seekTo(seconds), []);
+
+  useEffect(() => {
+    saveLastVisitedLessonSlug(course.slug, currentLesson.slug, user?.uid);
+  }, [course.slug, currentLesson.slug, user?.uid]);
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        if (window.localStorage.getItem(THEATER_STORAGE_KEY) === 'true') {
+          setTheaterMode(true);
+        }
+      } catch {
+        // Ignore unavailable localStorage
+      }
+    });
+  }, []);
+
+  const toggleTheaterMode = useCallback(() => {
+    setTheaterMode(prev => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(THEATER_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore unavailable localStorage
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || isCourseRemoved) return;
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return;
+        if (target.closest('[role="dialog"]')) return;
+      }
+
+      const key = event.key;
+      const lower = key.toLowerCase();
+
+      if (key === '?') {
+        event.preventDefault();
+        setShortcutsOpen(prev => !prev);
+        return;
+      }
+
+      if (event.shiftKey && lower === 'n') {
+        if (nextLesson) {
+          event.preventDefault();
+          router.push(`/learn/${course.slug}/${nextLesson.slug}`);
+        }
+        return;
+      }
+
+      if (event.shiftKey && lower === 'p') {
+        if (previousLesson) {
+          event.preventDefault();
+          router.push(`/learn/${course.slug}/${previousLesson.slug}`);
+        }
+        return;
+      }
+
+      if (!event.shiftKey && lower === 't') {
+        event.preventDefault();
+        toggleTheaterMode();
+        return;
+      }
+
+      if (!event.shiftKey && lower === 'n') {
+        event.preventDefault();
+        setActiveTab('notes');
+        setNoteCaptureSignal(prev => prev + 1);
+        return;
+      }
+
+      if (!videoUrl) return;
+
+      if (key === '<' || key === '>') {
+        event.preventDefault();
+        const current = videoPlayerRef.current?.getPlaybackRate() ?? 1;
+        let closestIndex = 0;
+        let smallestDiff = Number.POSITIVE_INFINITY;
+        PLAYBACK_RATES.forEach((rate, idx) => {
+          const diff = Math.abs(rate - current);
+          if (diff < smallestDiff) {
+            smallestDiff = diff;
+            closestIndex = idx;
+          }
+        });
+        const delta = key === '>' ? 1 : -1;
+        const nextIdx = Math.max(0, Math.min(PLAYBACK_RATES.length - 1, closestIndex + delta));
+        videoPlayerRef.current?.setPlaybackRate(PLAYBACK_RATES[nextIdx]);
+        return;
+      }
+
+      if (event.shiftKey) return;
+
+      if (event.code === 'Space') {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === 'BUTTON' || activeTag === 'A' || document.activeElement?.getAttribute('role') === 'tab') {
+          return;
+        }
+        event.preventDefault();
+        videoPlayerRef.current?.togglePlay();
+      } else if (lower === 'k') {
+        event.preventDefault();
+        videoPlayerRef.current?.togglePlay();
+      } else if (lower === 'j' || key === 'ArrowLeft') {
+        event.preventDefault();
+        videoPlayerRef.current?.seekBy(-10);
+      } else if (lower === 'l' || key === 'ArrowRight') {
+        event.preventDefault();
+        videoPlayerRef.current?.seekBy(10);
+      } else if (lower === 'm') {
+        event.preventDefault();
+        videoPlayerRef.current?.toggleMute();
+      } else if (lower === 'f') {
+        event.preventDefault();
+        videoPlayerRef.current?.toggleFullscreen();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [course.slug, isCourseRemoved, nextLesson, previousLesson, router, toggleTheaterMode, videoUrl]);
+
   const handleVideoComplete = () => {
     setVideoFinishedLessonId(lessonId);
     // Xóa checkpoint khi xem xong video
@@ -155,8 +330,51 @@ export function LessonViewClient({
     }
   };
 
+  const renderPlaylistItems = (onNavigate?: () => void) =>
+    sortedLessons.map((lesson, index) => {
+      const isActive = lesson.slug === currentLesson.slug;
+      const isCompleted = isLessonCompleted(lesson);
+      return (
+        <Link
+          key={lesson.id}
+          href={`/learn/${course.slug}/${lesson.slug}`}
+          onClick={onNavigate}
+          className={cn(
+            'flex items-start gap-3 px-4 py-3.5 border-b border-border/60 transition-colors duration-150',
+            isActive
+              ? 'bg-surface-blue text-ink-blue'
+              : 'hover:bg-muted/40'
+          )}
+        >
+          <div className="mt-0.5 shrink-0">
+            {isCompleted ? (
+              <CheckCircle className="w-4 h-4 text-success" />
+            ) : isActive ? (
+              <PlayCircle className="w-4 h-4 text-ink-blue" />
+            ) : (
+              <div className="w-4 h-4 rounded-full border border-border/80 flex items-center justify-center">
+                <span className="text-[9px] font-bold text-muted-foreground">{index + 1}</span>
+              </div>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className={cn(
+              'text-xs font-medium line-clamp-2 leading-snug',
+              isActive ? 'text-ink-blue font-semibold' : isCompleted ? 'text-muted-foreground' : 'text-foreground'
+            )}>
+              {lesson.title}
+            </p>
+            <p className="text-[10px] text-muted-foreground mt-1">{lesson.duration} phút</p>
+          </div>
+        </Link>
+      );
+    });
+
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen bg-background">
+    <div
+      data-theater-mode={theaterMode ? 'true' : 'false'}
+      className={cn('flex flex-col min-h-screen bg-background', !theaterMode && 'lg:flex-row')}
+    >
 
       {/* ── Modal thông báo khóa học bị xóa ─────────────────── */}
       {isCourseRemoved && (
@@ -202,28 +420,59 @@ export function LessonViewClient({
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
 
         {/* Top bar */}
-        <div className="h-14 border-b border-border bg-card flex items-center px-4 md:px-6 justify-between shrink-0">
+        <div className="h-14 border-b border-border bg-card flex items-center gap-2 px-3 md:px-6 justify-between shrink-0">
           <Link
             href={user ? '/my-courses' : `/courses/${course.slug}`}
             aria-label={user ? 'Về khóa học của tôi' : 'Về trang khóa học'}
-            className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="flex min-h-11 shrink-0 items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden md:inline">{user ? 'Khóa học của tôi' : 'Về trang khóa học'}</span>
           </Link>
 
-          <h1 className="font-semibold text-foreground line-clamp-1 max-w-[50%] text-sm md:text-base">
+          <h1 className="min-w-0 flex-1 text-center font-semibold text-foreground truncate text-sm md:text-base">
             {course.title}
           </h1>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <div className="hidden sm:flex flex-col items-end">
               <span className="text-xs text-muted-foreground">Tiến độ</span>
               <span className="text-sm font-bold text-primary">{progressPercentage}%</span>
             </div>
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+            <div className="hidden sm:flex w-8 h-8 rounded-lg bg-primary/10 items-center justify-center text-primary">
               <Trophy className="w-4 h-4" />
             </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setShortcutsOpen(true)}
+              className="size-11 rounded-xl"
+              aria-label="Phím tắt học tập (?)"
+            >
+              <Keyboard className="size-5" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheaterMode}
+              aria-pressed={theaterMode}
+              aria-label={theaterMode ? 'Thoát chế độ rạp phim (T)' : 'Bật chế độ rạp phim (T)'}
+              className="hidden lg:inline-flex size-11 rounded-xl"
+            >
+              {theaterMode ? <Minimize2 className="size-5" aria-hidden="true" /> : <Maximize2 className="size-5" aria-hidden="true" />}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobilePlaylistOpen(true)}
+              aria-label="Mở danh sách bài học"
+              className="size-11 rounded-xl lg:hidden"
+            >
+              <ListVideo className="size-5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
 
@@ -235,9 +484,10 @@ export function LessonViewClient({
         {!user && <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-blue px-5 py-3 text-sm text-ink-blue"><span>Bạn đang xem bài học thử. Đăng nhập để ghi danh và lưu tiến độ.</span><Link href={`/login?redirect=${encodeURIComponent(`/learn/${course.slug}/${currentLesson.slug}`)}`} className="font-semibold underline underline-offset-4">Đăng nhập</Link></div>}
 
         {/* Video player */}
-        <div className="w-full bg-black aspect-video relative overflow-hidden">
+        <div className="w-full bg-black relative">
           {videoUrl ? (
             <VideoPlayer
+              ref={videoPlayerRef}
               videoUrl={videoUrl}
               savedTime={savedTime}
               allowFreeSeek={isCurrentCompleted || isAuthor}
@@ -246,7 +496,7 @@ export function LessonViewClient({
               onError={() => setVideoLoadFailed(true)}
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center bg-surface-lilac text-ink-lilac gap-4">
+            <div className="w-full aspect-video flex flex-col items-center justify-center bg-surface-lilac text-ink-lilac gap-4">
               <BookOpen className="w-14 h-14 opacity-20" />
               <p className="text-sm">Đọc nội dung và thực hành bên dưới</p>
             </div>
@@ -366,8 +616,23 @@ export function LessonViewClient({
       </div>
 
       {/* ── Right: Sidebar ────────────────────────────── */}
-      <div className="w-full lg:w-[320px] xl:w-[360px] flex-shrink-0 bg-card border-t lg:border-t-0 lg:border-l border-border flex flex-col h-[28rem] lg:h-screen lg:sticky lg:top-0">
-        <Tabs defaultValue="playlist" className="flex flex-col h-full">
+      <div
+        className={cn(
+          'w-full flex-shrink-0 bg-card border-t border-border flex flex-col',
+          theaterMode
+            ? 'h-[32rem]'
+            : 'lg:w-[320px] xl:w-[360px] lg:border-t-0 lg:border-l h-[28rem] lg:h-screen lg:sticky lg:top-0',
+        )}
+      >
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => {
+            if (value === 'playlist' || value === 'notes' || value === 'comments') {
+              setActiveTab(value);
+            }
+          }}
+          className="flex flex-col h-full"
+        >
 
           {/* Tab header */}
           <div className="p-3 border-b border-border shrink-0">
@@ -395,48 +660,21 @@ export function LessonViewClient({
 
             {/* Lesson list */}
             <div className="flex-1 overflow-y-auto">
-              {sortedLessons.map((lesson, index) => {
-                const isActive = lesson.slug === currentLesson.slug;
-                const isCompleted = isLessonCompleted(lesson);
-                return (
-                  <Link
-                    key={lesson.id}
-                    href={`/learn/${course.slug}/${lesson.slug}`}
-                    className={cn(
-                      'flex items-start gap-3 px-4 py-3.5 border-b border-border/60 transition-colors duration-150',
-                      isActive
-                        ? 'bg-surface-blue text-ink-blue'
-                        : 'hover:bg-muted/40'
-                    )}
-                  >
-                    <div className="mt-0.5 shrink-0">
-                      {isCompleted ? (
-                        <CheckCircle className="w-4 h-4 text-success" />
-                      ) : isActive ? (
-                        <PlayCircle className="w-4 h-4 text-primary" />
-                      ) : (
-                        <div className="w-4 h-4 rounded-full border border-border/80 flex items-center justify-center">
-                          <span className="text-[9px] font-bold text-muted-foreground">{index + 1}</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={cn(
-                        'text-xs font-medium line-clamp-2 leading-snug',
-                        isActive ? 'text-primary' : isCompleted ? 'text-muted-foreground' : 'text-foreground'
-                      )}>
-                        {lesson.title}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground mt-1">{lesson.duration}m</p>
-                    </div>
-                  </Link>
-                );
-              })}
+              {renderPlaylistItems()}
             </div>
           </TabsContent>
 
           <TabsContent value="notes" className="flex-1 m-0 overflow-hidden data-[state=inactive]:hidden">
-            <NotesPanel lessonId={currentLesson.id.toString()} />
+            <NotesPanel
+              lessonId={currentLesson.id.toString()}
+              courseTitle={course.title}
+              lessonTitle={currentLesson.title}
+              courseSlug={course.slug}
+              lessonSlug={currentLesson.slug}
+              getCurrentTime={videoUrl ? getVideoCurrentTime : undefined}
+              onSeekTo={videoUrl ? handleSeekTo : undefined}
+              captureSignal={noteCaptureSignal}
+            />
           </TabsContent>
           <TabsContent value="comments" className="flex-1 m-0 overflow-hidden data-[state=inactive]:hidden">
             <CommentsPanel 
@@ -448,6 +686,43 @@ export function LessonViewClient({
           </TabsContent>
         </Tabs>
       </div>
+
+      <Sheet open={mobilePlaylistOpen} onOpenChange={setMobilePlaylistOpen}>
+        <SheetContent side="right" className="w-[min(90vw,360px)] p-0 flex flex-col">
+          <SheetTitle className="px-4 py-3.5 border-b border-border text-base font-bold">
+            Nội dung khóa học
+          </SheetTitle>
+          <div className="flex-1 overflow-y-auto">
+            {renderPlaylistItems(() => setMobilePlaylistOpen(false))}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Phím tắt học tập</DialogTitle>
+            <DialogDescription>
+              Dùng bàn phím để điều khiển video, ghi chú và chuyển bài nhanh hơn.
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="grid grid-cols-1 gap-2 text-sm">
+            {LEARNING_SHORTCUTS.map((shortcut) => (
+              <div
+                key={shortcut.keys}
+                className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/40 px-3 py-2"
+              >
+                <dt className="text-foreground">{shortcut.label}</dt>
+                <dd>
+                  <kbd className="rounded border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground">
+                    {shortcut.keys}
+                  </kbd>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

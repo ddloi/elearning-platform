@@ -5,6 +5,7 @@ export interface LessonNote {
   id: string;
   content: string;
   createdAt: string;
+  timestampSeconds?: number;
 }
 
 /** Atomic operations preserve notes added in another tab or device. */
@@ -18,10 +19,21 @@ export const notesService = {
       onData(notes.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     }, onError);
   },
-  async add(uid: string, lessonId: string, content: string) {
+  async add(uid: string, lessonId: string, content: string, timestampSeconds?: number) {
     const text = content.trim();
     if (!text || text.length > 4000) throw new Error('Ghi chú cần từ 1 đến 4.000 ký tự.');
-    const note: LessonNote = { id: crypto.randomUUID(), content: text, createdAt: new Date().toISOString() };
+    const id =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const note: LessonNote = {
+      id,
+      content: text,
+      createdAt: new Date().toISOString(),
+      ...(typeof timestampSeconds === 'number' && Number.isFinite(timestampSeconds) && timestampSeconds >= 0
+        ? { timestampSeconds: Math.floor(timestampSeconds) }
+        : {}),
+    };
     await setDoc(doc(db, 'users', uid, 'notes', lessonId), { entries: arrayUnion(note) }, { merge: true });
   },
   async remove(uid: string, lessonId: string, note: LessonNote) {

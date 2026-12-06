@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth-store';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { ChevronRight, Menu, Sun, Moon, ArrowUpRight } from 'lucide-react';
+import { ChevronRight, Menu, Sun, Moon, ArrowUpRight, Search } from 'lucide-react';
+import { openCommandPalette } from '@/components/shared/command-palette';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
@@ -38,6 +39,29 @@ export function DashboardHeader() {
         <span className="truncate text-sm font-semibold sm:text-base">{titles[pathname.split('/')[1]] ?? 'EduFlow'}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={openCommandPalette}
+          className="hidden min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-normal text-muted-foreground sm:inline-flex"
+          aria-label="Tìm nhanh khóa học và trang (Ctrl+K)"
+        >
+          <Search className="size-4" aria-hidden="true" />
+          <span>Tìm nhanh</span>
+          <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+            Ctrl K
+          </kbd>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={openCommandPalette}
+          className="size-11 rounded-xl sm:hidden"
+          aria-label="Tìm nhanh (Ctrl+K)"
+        >
+          <Search className="size-5" aria-hidden="true" />
+        </Button>
         <Link href="/courses" className="hidden items-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary md:inline-flex">Khám phá <ArrowUpRight className="size-4" /></Link>
         <Button variant="ghost" size="icon" onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} className="size-11 rounded-xl" aria-label="Chuyển giao diện sáng hoặc tối">
           <Sun className="hidden size-5 dark:block" /><Moon className="size-5 dark:hidden" />

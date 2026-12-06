@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, Clock, Star } from "lucide-react";
+import { ArrowUpRight, Clock, Heart, Star } from "lucide-react";
 import type { CourseCard as CourseCardType } from "@/types";
 import { cn, formatPrice, formatDuration } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth-store";
+import { useFavoritesStore } from "@/stores/favorites-store";
 
 const themes = [
   {
@@ -171,6 +173,8 @@ export function CourseCover({
   );
 }
 
+const subscribeNoop = () => () => {};
+
 export function CourseCard({
   course,
   className,
@@ -178,65 +182,93 @@ export function CourseCard({
   course: CourseCardType;
   className?: string;
 }) {
+  const userId = useAuthStore((s) => s.user?.uid ?? "guest");
+  const favorites = useFavoritesStore((s) => s.favoritesByUser[userId]);
+  const toggleFavorite = useFavoritesStore((s) => s.toggleFavorite);
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const favorite = mounted && Boolean(favorites?.includes(course.slug));
   const hasReviews = course.totalReviews > 0 && !course.isDemo;
   return (
-    <Link
-      href={"/courses/" + course.slug}
+    <div
       className={cn(
-        "group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
+        "group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none",
         className,
       )}
     >
-      <div className="relative">
-        <CourseCover course={course} />
-        {course.isDemo && (
-          <span className="absolute right-3 top-3 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-700">
-            Minh họa
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col p-5">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-          <span className="rounded-md bg-muted px-2 py-1">
-            {difficultyLabels[course.difficulty] || "Cơ bản"}
-          </span>
-          {course.duration > 0 && (
-            <span className="flex items-center gap-1">
-              <Clock className="size-3.5" />
-              {formatDuration(course.duration)}
+      <button
+        type="button"
+        onClick={() => toggleFavorite(course.slug, userId)}
+        aria-pressed={favorite}
+        aria-label={
+          favorite
+            ? `Bỏ lưu khóa học ${course.title}`
+            : `Lưu khóa học ${course.title}`
+        }
+        className="absolute left-3 top-3 z-10 flex size-11 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <Heart
+          className={cn(
+            "size-4",
+            favorite ? "fill-rose-500 text-rose-500" : "",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      <Link
+        href={"/courses/" + course.slug}
+        className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+      >
+        <div className="relative">
+          <CourseCover course={course} />
+          {course.isDemo && (
+            <span className="absolute right-3 top-3 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-700">
+              Minh họa
             </span>
           )}
         </div>
-        <h3 className="line-clamp-2 text-base font-bold leading-relaxed group-hover:text-primary">
-          {course.title}
-        </h3>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-          {course.shortDescription ||
-            "Khám phá nội dung và bắt đầu hành trình học của bạn."}
-        </p>
-        <p className="mb-4 mt-4 text-xs text-muted-foreground">
-          {course.instructor?.name ||
-            course.instructor?.username ||
-            "Giảng viên EduFlow"}
-        </p>
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-4">
-          <div>
-            <p className="font-bold text-foreground">
-              {course.price === 0 ? "Miễn phí" : formatPrice(course.price)}
-            </p>
-            {hasReviews && (
-              <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                <Star className="size-3 fill-[oklch(0.77_0.16_75)] text-[oklch(0.5_0.13_65)]" />
-                {course.averageRating.toFixed(1)} · {course.totalReviews} đánh
-                giá
+        <div className="flex flex-1 flex-col p-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+            <span className="rounded-md bg-muted px-2 py-1">
+              {difficultyLabels[course.difficulty] || "Cơ bản"}
+            </span>
+            {course.duration > 0 && (
+              <span className="flex items-center gap-1">
+                <Clock className="size-3.5" />
+                {formatDuration(course.duration)}
               </span>
             )}
           </div>
-          <span className="flex size-9 items-center justify-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <ArrowUpRight className="size-4" />
-          </span>
+          <h3 className="line-clamp-2 text-base font-bold leading-relaxed group-hover:text-primary">
+            {course.title}
+          </h3>
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+            {course.shortDescription ||
+              "Khám phá nội dung và bắt đầu hành trình học của bạn."}
+          </p>
+          <p className="mb-4 mt-4 text-xs text-muted-foreground">
+            {course.instructor?.name ||
+              course.instructor?.username ||
+              "Giảng viên EduFlow"}
+          </p>
+          <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-4">
+            <div>
+              <p className="font-bold text-foreground">
+                {course.price === 0 ? "Miễn phí" : formatPrice(course.price)}
+              </p>
+              {hasReviews && (
+                <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                  <Star className="size-3 fill-[oklch(0.77_0.16_75)] text-[oklch(0.5_0.13_65)]" />
+                  {course.averageRating.toFixed(1)} · {course.totalReviews} đánh
+                  giá
+                </span>
+              )}
+            </div>
+            <span className="flex size-9 items-center justify-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <ArrowUpRight className="size-4" />
+            </span>
+          </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </div>
   );
 }

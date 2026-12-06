@@ -1,7 +1,27 @@
 'use client';
 
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { AlertCircle } from 'lucide-react';
+
+export interface VideoPlayerHandle {
+  togglePlay: () => void;
+  seekBy: (deltaSeconds: number) => void;
+  seekTo: (seconds: number) => void;
+  toggleMute: () => void;
+  toggleFullscreen: () => void;
+  setPlaybackRate: (rate: number) => void;
+  getPlaybackRate: () => number;
+  getCurrentTime: () => number;
+}
+
+export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
 
 interface VideoPlayerProps {
   videoUrl: string | null;
@@ -31,18 +51,89 @@ function seekTo(video: HTMLVideoElement, targetTime: number): boolean {
   return true;
 }
 
-export function VideoPlayer(props: VideoPlayerProps) {
-  return <VideoPlayerInner key={props.videoUrl || 'none'} {...props} />;
-}
+export const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(
+  function VideoPlayer(props, ref) {
+    return <VideoPlayerInner key={props.videoUrl || 'none'} ref={ref} {...props} />;
+  },
+);
 
-function VideoPlayerInner({ videoUrl, savedTime = 0, allowFreeSeek = false, onTimeUpdate, onComplete, onError }: VideoPlayerProps) {
+const VideoPlayerInner = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function VideoPlayerInner(
+  { videoUrl, savedTime = 0, allowFreeSeek = false, onTimeUpdate, onComplete, onError },
+  ref,
+) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const maxTimeWatchedRef = useRef(0);
   const lastTickAtRef = useRef(0);
   const [hasError, setHasError] = useState(false);
+  const [playbackRate, setPlaybackRateState] = useState(1);
   const hasTriggeredComplete = useRef(false);
   const lastSaveAt = useRef(0);
   const savedTimeRef = useRef(savedTime);
+
+  const clampTargetTime = useCallback(
+    (target: number, video: HTMLVideoElement): number => {
+      const durationLimit = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Number.POSITIVE_INFINITY;
+      let clamped = Math.max(0, Math.min(target, durationLimit));
+      if (!allowFreeSeek && clamped > maxTimeWatchedRef.current) {
+        clamped = maxTimeWatchedRef.current;
+      }
+      return clamped;
+    },
+    [allowFreeSeek],
+  );
+
+  const applyPlaybackRate = useCallback((rate: number) => {
+    const video = videoRef.current;
+    if (video) {
+      video.playbackRate = rate;
+    }
+    setPlaybackRateState(rate);
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      togglePlay: () => {
+        const video = videoRef.current;
+        if (!video || hasError) return;
+        if (video.paused) {
+          void video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      },
+      seekBy: (deltaSeconds: number) => {
+        const video = videoRef.current;
+        if (!video || hasError) return;
+        video.currentTime = clampTargetTime(video.currentTime + deltaSeconds, video);
+      },
+      seekTo: (seconds: number) => {
+        const video = videoRef.current;
+        if (!video || hasError || !Number.isFinite(seconds)) return;
+        video.currentTime = clampTargetTime(seconds, video);
+      },
+      toggleMute: () => {
+        const video = videoRef.current;
+        if (!video) return;
+        video.muted = !video.muted;
+      },
+      toggleFullscreen: () => {
+        const video = videoRef.current;
+        if (!video) return;
+        if (document.fullscreenElement) {
+          void document.exitFullscreen().catch(() => {});
+        } else if (typeof video.requestFullscreen === 'function') {
+          void video.requestFullscreen().catch(() => {});
+        }
+      },
+      setPlaybackRate: (rate: number) => {
+        applyPlaybackRate(rate);
+      },
+      getPlaybackRate: () => videoRef.current?.playbackRate ?? playbackRate,
+      getCurrentTime: () => videoRef.current?.currentTime ?? 0,
+    }),
+    [applyPlaybackRate, clampTargetTime, hasError, playbackRate],
+  );
 
   useEffect(() => {
     savedTimeRef.current = savedTime;
@@ -164,36 +255,73 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, allowFreeSeek = false, onTi
   if (!videoUrl) return null;
 
   return (
-    <div className="overflow-hidden bg-black w-full aspect-video relative group flex items-center justify-center">
-      {hasError ? (
-        <div role="alert" className="flex flex-col items-center justify-center p-6 text-center text-white">
-          <AlertCircle className="w-12 h-12 mb-4 opacity-80" />
-          <p className="font-medium text-lg">Không thể tải video</p>
-          <p className="text-sm mt-2 max-w-md opacity-80">
-            Kiểm tra kết nối mạng hoặc thử tải lại video. Nếu lỗi vẫn xảy ra, hãy báo giảng viên qua phần Hỏi đáp.
-          </p>
-          <button type="button" onClick={() => setHasError(false)} className="mt-4 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 focus-visible:outline-white">Thử tải lại</button>
-        </div>
-      ) : (
-        <video
-          ref={videoRef}
-          src={videoUrl}
-          className="w-full h-full object-contain"
-          controls
-          aria-label="Video bài học"
-          preload="metadata"
-          controlsList="nodownload"
-          onLoadedMetadata={handleLoadedMetadata}
-          onTimeUpdate={handleTimeUpdate}
-          onSeeking={handleSeeking}
-          onPause={handlePause}
-          onEnded={handleEnded}
-          onError={handleError}
-          playsInline
+    <div className="w-full bg-black">
+      <div className="overflow-hidden bg-black w-full aspect-video relative group flex items-center justify-center">
+        {hasError ? (
+          <div role="alert" className="flex flex-col items-center justify-center p-6 text-center text-white">
+            <AlertCircle className="w-12 h-12 mb-4 opacity-80" />
+            <p className="font-medium text-lg">Không thể tải video</p>
+            <p className="text-sm mt-2 max-w-md opacity-80">
+              Kiểm tra kết nối mạng hoặc thử tải lại video. Nếu lỗi vẫn xảy ra, hãy báo giảng viên qua phần Hỏi đáp.
+            </p>
+            <button type="button" onClick={() => setHasError(false)} className="mt-4 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 focus-visible:outline-white">Thử tải lại</button>
+          </div>
+        ) : (
+          <video
+            ref={videoRef}
+            src={videoUrl}
+            className="w-full h-full object-contain"
+            controls
+            aria-label="Video bài học"
+            preload="metadata"
+            controlsList="nodownload"
+            onLoadedMetadata={handleLoadedMetadata}
+            onTimeUpdate={handleTimeUpdate}
+            onSeeking={handleSeeking}
+            onRateChange={() => {
+              const rate = videoRef.current?.playbackRate;
+              if (typeof rate === 'number' && Number.isFinite(rate)) {
+                setPlaybackRateState(rate);
+              }
+            }}
+            onPause={handlePause}
+            onEnded={handleEnded}
+            onError={handleError}
+            playsInline
+          >
+            Trình duyệt của bạn không hỗ trợ thẻ video.
+          </video>
+        )}
+      </div>
+      {!hasError && (
+        <div
+          role="group"
+          aria-label="Tốc độ phát video"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2 text-xs text-muted-foreground"
         >
-          Trình duyệt của bạn không hỗ trợ thẻ video.
-        </video>
+          <span className="font-medium text-foreground">Tốc độ phát</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PLAYBACK_RATES.map((rate) => {
+              const active = Math.abs(playbackRate - rate) < 0.01;
+              return (
+                <button
+                  key={rate}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => applyPlaybackRate(rate)}
+                  className={`min-h-9 rounded-lg px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  {rate}x
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
-}
+});

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { coursesApi } from '@/services/api/courses.api';
@@ -7,6 +8,25 @@ import { AccessError, redactCms } from '@/lib/security';
 import { sanitizeRichText, safeMediaUrl } from '@/lib/server/rich-text';
 import { LessonViewClient } from './lesson-view-client';
 import type { Lesson } from '@/types';
+
+export async function generateMetadata(props: {
+  params: Promise<{ courseSlug: string; lessonSlug: string }>;
+}): Promise<Metadata> {
+  const { courseSlug, lessonSlug } = await props.params;
+  try {
+    const course = await coursesApi.getCourseBySlug(courseSlug);
+    if (!course) return { title: 'Không tìm thấy khóa học' };
+    const lesson = course.lessons?.find((item) => item.slug === lessonSlug);
+    return {
+      title: lesson ? `${lesson.title} — ${course.title}` : course.title,
+      description:
+        course.shortDescription ||
+        'Học trực tuyến từng bước, ghi chú và làm bài kiểm tra trên EduFlow.',
+    };
+  } catch {
+    return { title: 'Bài học' };
+  }
+}
 
 export default async function LessonPage(props: { params: Promise<{ courseSlug: string; lessonSlug: string }> }) {
   const { courseSlug, lessonSlug } = await props.params;
