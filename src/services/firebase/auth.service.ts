@@ -117,11 +117,14 @@ class AuthService {
   async loginWithGoogle(): Promise<FirebaseUser> {
     try {
       const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
       const userCredential = await signInWithPopup(auth, provider);
       return userCredential.user;
     } catch (error: unknown) {
       console.error('Firebase Google Auth Error:', error);
-      throw new Error('Đăng nhập bằng Google thất bại. Vui lòng thử lại.');
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+      const message = error instanceof Error ? error.message : '';
+      throw new Error(this.getAuthErrorMessage(`${code} ${message}`.trim()));
     }
   }
 
@@ -154,11 +157,25 @@ class AuthService {
 
   private getAuthErrorMessage(errorCode: string = ''): string {
     const code = String(errorCode);
-    if (code.includes('requests-from-referer') || code.includes('API_KEY_HTTP_REFERRER_BLOCKED') || code.includes('blocked')) {
-      return 'Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase API Key. Vui lòng truy cập chính xác tại http://localhost:3000 (không dùng 127.0.0.1 hay cổng khác).';
+    if (code.includes('auth/popup-closed-by-user') || code.includes('auth/cancelled-popup-request')) {
+      return 'Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất. Vui lòng thử lại.';
+    }
+    if (code.includes('auth/popup-blocked')) {
+      return 'Trình duyệt đã chặn cửa sổ đăng nhập Google (popup). Vui lòng cho phép popup cho trang này rồi thử lại.';
+    }
+    if (
+      code.includes('auth/unauthorized-domain') ||
+      code.includes('requests-from-referer') ||
+      code.includes('API_KEY_HTTP_REFERRER_BLOCKED') ||
+      code.includes('blocked')
+    ) {
+      return 'Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase (Authorized domains / API Key Referrer). Vui lòng truy cập chính xác tại http://localhost:3000 (không dùng 127.0.0.1 hay cổng khác).';
+    }
+    if (code.includes('auth/account-exists-with-different-credential')) {
+      return 'Email này đã được đăng ký bằng phương thức khác. Vui lòng đăng nhập bằng Email và Mật khẩu.';
     }
     if (code.includes('auth/operation-not-allowed')) {
-      return 'Phương thức đăng nhập bằng Email/Password chưa được kích hoạt trong Firebase Console.';
+      return 'Phương thức đăng nhập này chưa được kích hoạt trong Firebase Console.';
     }
     if (code.includes('auth/email-already-in-use') || code.includes('EMAIL_EXISTS')) {
       return 'Email này đã được đăng ký. Vui lòng bấm "Đăng nhập" ở liên kết phía dưới để tiếp tục.';

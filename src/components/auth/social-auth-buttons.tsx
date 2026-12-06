@@ -31,8 +31,12 @@ export function SocialAuthButtons({ isLoading, onLoadingChange, onError, redirec
       const firebaseUser = await authService.loginWithGoogle();
       const safeUrl = redirectUrl?.startsWith('/') && !redirectUrl.startsWith('//') && !redirectUrl.includes('\\') ? redirectUrl : null;
       await handleRedirect(firebaseUser, safeUrl);
-    } catch {
-      if (onError) onError('Không thể đăng nhập với Google. Vui lòng thử lại hoặc dùng email.');
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'Không thể đăng nhập với Google. Vui lòng thử lại hoặc dùng email.';
+      if (onError) onError(message);
     } finally {
       if (onLoadingChange) onLoadingChange(false);
       else setIsLocalLoading(false);
