@@ -65,14 +65,13 @@ export function StickySidebar({ course }: { course: Course }) {
       );
       return;
     }
-    if (course.price > 0) {
     if (course.isDemo || course.price > 0) {
       router.push("/checkout/" + course.slug);
       return;
     }
     setEnrolling(true);
     try {
-      await enrollmentService.enrollUser(user.uid, course.slug);
+      await enrollmentService.enrollUser(user.uid, course.slug, { isDemo: course.isDemo });
       const firstLesson = course.lessons?.[0];
       router.push(
         firstLesson
@@ -98,9 +97,8 @@ export function StickySidebar({ course }: { course: Course }) {
           <div className="mb-5 flex gap-2 rounded-xl bg-muted p-3 text-xs leading-relaxed text-muted-foreground">
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
-              Khóa học minh họa. Giá và nội dung dùng để trải nghiệm danh mục,
+              Khóa học minh họa. Giá và nội dung dùng để trải nghiệm giao diện,
               không xác nhận giao dịch thật.
-              Khóa học minh họa. Bạn có thể ghi danh để trải nghiệm đầy đủ giao diện, nội dung bài học và tiến độ học tập.
             </p>
           </div>
         )}
@@ -109,8 +107,11 @@ export function StickySidebar({ course }: { course: Course }) {
             Học phí khóa học{course.isDemo ? " · minh họa" : ""}
           </p>
           <p className="mt-1 text-3xl font-extrabold tracking-tight">
-            {course.price === 0 ? "Miễn phí" : formatPrice(course.price)}
-            {course.isDemo ? "Miễn phí trải nghiệm" : course.price === 0 ? "Miễn phí" : formatPrice(course.price)}
+            {course.isDemo
+              ? "Miễn phí trải nghiệm"
+              : course.price === 0
+                ? "Miễn phí"
+                : formatPrice(course.price)}
           </p>
         </div>
         <Button
@@ -128,11 +129,10 @@ export function StickySidebar({ course }: { course: Course }) {
               : enrolled
                 ? "Tiếp tục học"
                 : course.isDemo
-                  ? "Xem lựa chọn ghi danh"
                   ? "Ghi danh trải nghiệm"
                   : course.price === 0
                     ? "Ghi danh miễn phí"
-                    : "Đăng ký khóa học"}
+                    : "Xem lựa chọn ghi danh"}
           {!loading && !enrolling && <ArrowRight className="ml-2 size-4" />}
         </Button>
         {firstFreeLesson && !enrolled && (
@@ -153,27 +153,26 @@ export function StickySidebar({ course }: { course: Course }) {
           </p>
         )}
         <button
+          type="button"
           onClick={() => toggleFavorite(course.slug, user?.uid || "guest")}
           aria-pressed={favorite}
           className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-sm font-medium hover:bg-muted"
         >
           <Heart
             className={
-              "size-4 " + (favorite ? "fill-primary text-primary" : "")
               "size-4 " +
               (favorite
-                ? "fill-destructive text-destructive"
+                ? "fill-primary text-primary"
                 : "text-muted-foreground")
             }
           />
           {favorite ? "Đã lưu vào yêu thích" : "Lưu để học sau"}
-          {favorite ? "Đã lưu vào danh sách thích" : "Lưu vào danh sách thích"}
         </button>
         <dl className="mt-6 space-y-4 border-t border-border pt-5 text-sm">
           <div className="flex items-center gap-3">
             <BookOpen className="size-4 text-muted-foreground" />
             <dt className="sr-only">Nội dung</dt>
-            <dd>{course.lessons?.length || 0} bài học</dd>
+            <dd>{course.lessons?.length || 0} bài học trong chương trình</dd>
           </div>
           {course.duration > 0 && (
             <div className="flex items-center gap-3">
@@ -186,16 +185,6 @@ export function StickySidebar({ course }: { course: Course }) {
         <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
           Xem nội dung và các bài học thử trước khi quyết định ghi danh.
         </p>
-        <div className="mt-6 space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
-          <p className="flex items-center gap-2">
-            <BookOpen className="size-4 text-primary" />
-            {course.lessons?.length || 0} bài học trong chương trình
-          </p>
-          <p className="flex items-center gap-2">
-            <Clock className="size-4 text-primary" />
-            {formatDuration(course.duration)} thời lượng học tập
-          </p>
-        </div>
       </div>
     </div>
   );

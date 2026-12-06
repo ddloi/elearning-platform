@@ -21,9 +21,10 @@ class AuthService {
   async resetPassword(email: string): Promise<void> {
     try {
       await sendPasswordResetEmail(auth, email);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Firebase Reset Password Error:', error);
-      throw new Error(this.getAuthErrorMessage(error.code));
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+      throw new Error(this.getAuthErrorMessage(code));
     }
   }
   /**
@@ -38,7 +39,14 @@ class AuthService {
         credentials.password!
       );
       
-      const { role, status } = await firestoreService.getOrCreateUserProfile(
+      await firestoreService.getOrCreateUserProfile(
+        userCredential.user.uid,
+        userCredential.user.email || '',
+        userCredential.user.displayName || 'Học viên',
+        userCredential.user.photoURL || undefined
+      );
+
+      const { status } = await firestoreService.getOrCreateUserProfile(
         userCredential.user.uid,
         userCredential.user.email || '',
         userCredential.user.displayName || 'Học viên',
@@ -58,12 +66,13 @@ class AuthService {
       }
       
       return userCredential.user;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Firebase Email Login Error:', error);
-      if (error.message.includes('xác minh tài khoản') || error.message.includes('bị khóa')) {
+      if (error instanceof Error && (error.message.includes('xác minh tài khoản') || error.message.includes('bị khóa'))) {
         throw error;
       }
-      throw new Error(this.getAuthErrorMessage(error.code));
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+      throw new Error(this.getAuthErrorMessage(code));
     }
   }
 
@@ -79,9 +88,6 @@ class AuthService {
         credentials.password!
       );
       
-      await updateProfile(userCredential.user, {
-        displayName: credentials.displayName
-      });
       try {
         await updateProfile(userCredential.user, {
           displayName: credentials.displayName
@@ -90,7 +96,6 @@ class AuthService {
         console.warn('updateProfile warning:', e);
       }
       
-      await sendEmailVerification(userCredential.user);
       try {
         await sendEmailVerification(userCredential.user);
       } catch (e) {
@@ -99,10 +104,10 @@ class AuthService {
       await signOut(auth);
       
       return userCredential.user;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Firebase Email Registration Error:', error);
-      throw new Error(this.getAuthErrorMessage(error.code));
-      throw new Error(this.getAuthErrorMessage(error.code || error.message));
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : (error instanceof Error ? error.message : '');
+      throw new Error(this.getAuthErrorMessage(code));
     }
   }
 
@@ -114,24 +119,24 @@ class AuthService {
       const provider = new GoogleAuthProvider();
       const userCredential = await signInWithPopup(auth, provider);
       return userCredential.user;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Firebase Google Auth Error:', error);
       throw new Error('Đăng nhập bằng Google thất bại. Vui lòng thử lại.');
     }
   }
 
   /**
-   * (Chỉ dành cho Admin): Tạo một tài khoản mới có quyền Giảng viên (Instructor).
-   * Lưu ý: Do dùng Client SDK, khi tạo xong Firebase sẽ tự động đổi sang session của user mới.
-   * Hàm này sẽ lưu lại thông tin Admin và đăng nhập lại sau khi tạo xong để giữ session.
+   * (Chỉ dành cho Admin): Tạo một tài khoản mới có quyền Giảng viên (Instructor) thông qua API máy chủ.
    */
   async createInstructorAccount(
     email: string,
     password: string,
     fullName: string,
-    adminEmail: string,
-    adminPassword: string
+    _adminEmail?: string,
+    _adminPassword?: string
   ): Promise<void> {
+    void _adminEmail;
+    void _adminPassword;
     await authenticatedApi('/api/admin/instructors', { email, password, fullName });
   }
 
@@ -147,34 +152,14 @@ class AuthService {
     }
   }
 
-  private getAuthErrorMessage(errorCode: string): string {
-    if (errorCode && errorCode.includes("requests-from-referer")) {
-      return "Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase API Key. Vui lòng truy cập qua http://localhost:3000 hoặc thêm domain vào Google Cloud Console.";
   private getAuthErrorMessage(errorCode: string = ''): string {
     const code = String(errorCode);
     if (code.includes('requests-from-referer') || code.includes('API_KEY_HTTP_REFERRER_BLOCKED') || code.includes('blocked')) {
       return 'Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase API Key. Vui lòng truy cập chính xác tại http://localhost:3000 (không dùng 127.0.0.1 hay cổng khác).';
     }
-    if (errorCode === "auth/operation-not-allowed") {
-      return "Phương thức đăng nhập bằng Email/Password chưa được kích hoạt trong Firebase Console.";
     if (code.includes('auth/operation-not-allowed')) {
       return 'Phương thức đăng nhập bằng Email/Password chưa được kích hoạt trong Firebase Console.';
     }
-    switch (errorCode) {
-      case 'auth/user-not-found':
-      case 'auth/wrong-password':
-      case 'auth/invalid-credential':
-        return 'Email hoặc mật khẩu không chính xác.';
-      case 'auth/email-already-in-use':
-        return 'Email này đã được sử dụng. Vui lòng dùng email khác.';
-      case 'auth/weak-password':
-        return 'Mật khẩu quá yếu. Vui lòng chọn mật khẩu từ 6 ký tự trở lên.';
-      case 'auth/invalid-email':
-        return 'Địa chỉ email không hợp lệ.';
-      case 'auth/network-request-failed':
-        return 'Lỗi kết nối mạng. Vui lòng kiểm tra lại đường truyền.';
-      default:
-        return 'Đã có lỗi xảy ra. Vui lòng thử lại sau.';
     if (code.includes('auth/email-already-in-use') || code.includes('EMAIL_EXISTS')) {
       return 'Email này đã được đăng ký. Vui lòng bấm "Đăng nhập" ở liên kết phía dưới để tiếp tục.';
     }

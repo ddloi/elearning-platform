@@ -62,7 +62,6 @@ export function Curriculum({
                     className="flex items-center justify-between gap-4 py-4"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      {lesson.isFree ? (
                       {lesson.isFree && courseSlug ? (
                         <Link
                           href={"/learn/" + courseSlug + "/" + lesson.slug}
@@ -88,8 +87,6 @@ export function Curriculum({
                       )}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
-                      {lesson.isFree && (
-                        <span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
                       {lesson.isFree && courseSlug ? (
                         <Link
                           href={"/learn/" + courseSlug + "/" + lesson.slug}
@@ -101,7 +98,6 @@ export function Curriculum({
                         <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
                           Học thử
                         </span>
-                      )}
                       ) : null}
                       {lesson.duration > 0 && (
                         <span className="text-xs text-muted-foreground">

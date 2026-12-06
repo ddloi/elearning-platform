@@ -45,7 +45,8 @@ export default function MyCoursesPage() {
   const filtered = courses.filter(item => !item.course || item.course.title.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))).filter(item => tab === 'all' || (tab === 'new' && item.progressPercent === 0) || (tab === 'active' && item.progressPercent > 0 && item.progressPercent < 100) || (tab === 'done' && item.progressPercent === 100));
   async function handleReset(id: string) {
     if (!user?.uid) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-    await enrollmentService.resetCourseProgress(user.uid, id);
+    const item = data.find(entry => entry.enrollment.courseId === id);
+    await enrollmentService.resetCourseProgress(user.uid, id, { isDemo: item?.course?.isDemo });
     setResetIds(previous => [...previous, id]);
   }
   return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Khóa học của tôi</h1><p className="mt-2 text-sm text-muted-foreground">Mỗi bài học là một bước gần hơn tới mục tiêu của bạn.</p></div><Link href="/courses" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:text-primary">Tìm khóa học mới</Link></div>

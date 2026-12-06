@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Award, BookOpen, Check, Heart, Play, Sparkles } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useEnrollments, type EnrolledCourseWithProgress } from '@/hooks/use-enrollments';
+import { parseFirestoreDate } from '@/services/firebase/enrollment.service';
 import { useFavoritesStore } from '@/stores/favorites-store';
 import { coursesApi } from '@/services/api/courses.api';
 import { CourseGrid } from '@/components/course/course-grid';
@@ -12,8 +13,7 @@ import type { CourseCard } from '@/types';
 import { LearningError, LearningRow, LearningSkeleton, lessonHref } from './learning-ui';
 
 function accessedAt(item: EnrolledCourseWithProgress): number {
-  const value = item.progress?.lastAccessedAt;
-  const date = value?.toDate?.() ?? new Date(value ?? 0);
+  const date = parseFirestoreDate(item.progress?.lastAccessedAt);
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
 }
 

@@ -1,10 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { signOut } from 'firebase/auth';
+import { signOut, type User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { firestoreService } from '@/services/firebase/firestore.service';
-import type { User as FirebaseUser } from 'firebase/auth';
 
 export const useAuthRedirect = () => {
   const router = useRouter();

@@ -120,7 +120,7 @@ export function LessonViewClient({
     setProgressError(null);
     setIsMarking(true);
     try {
-      await enrollmentService.markLessonCompleted(user.uid, course.slug, lessonId);
+      await enrollmentService.markLessonCompleted(user.uid, course.slug, lessonId, { isDemo: course.isDemo });
       if (!isCurrentCompleted) {
         setCompletedLessons(prev => [...prev, currentLesson.slug]);
       }
@@ -223,6 +223,11 @@ export function LessonViewClient({
           </div>
         </div>
 
+        {course.isDemo && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-peach px-5 py-2.5 text-xs text-ink-peach">
+            <span>Khóa học minh họa — nội dung mẫu để trải nghiệm giao diện; tiến độ lưu cục bộ trên trình duyệt này.</span>
+          </div>
+        )}
         {!user && <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-blue px-5 py-3 text-sm text-ink-blue"><span>Bạn đang xem bài học thử. Đăng nhập để ghi danh và lưu tiến độ.</span><Link href={`/login?redirect=${encodeURIComponent(`/learn/${course.slug}/${currentLesson.slug}`)}`} className="font-semibold underline underline-offset-4">Đăng nhập</Link></div>}
 
         {/* Video player */}

@@ -1,6 +1,6 @@
-import type { Course, CourseCard, CourseQueryParams, StrapiResponse } from '@/types';
-import type { Category } from '@/types';
+import type { Category, Course, CourseCard, CourseQueryParams, StrapiResponse } from '@/types';
 import { strapi } from '@/lib/strapi';
+import { redactCms } from '@/lib/security';
 import {
   getMockCourses,
   getMockFeaturedCourses,
@@ -109,7 +109,8 @@ class CoursesApi {
 
   async getCourseBySlug(slug: string): Promise<Course | null> {
     if (shouldBypassStrapi()) {
-      const course = getMockCourseBySlug(slug); return course ? { ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) } as Course : null;
+      const course = getMockCourseBySlug(slug);
+      return course ? redactCms({ ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) }) as Course : null;
     }
 
     try {
@@ -132,9 +133,11 @@ class CoursesApi {
       };
       const res = await strapi.findMany<Course>('courses', params, { cache: 'no-store' });
       if (res && res.data) return res.data[0] || null;
-      const course = getMockCourseBySlug(slug); return course ? { ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) } as Course : null;
+      const course = getMockCourseBySlug(slug);
+      return course ? redactCms({ ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) }) as Course : null;
     } catch {
-      const course = getMockCourseBySlug(slug); return course ? { ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) } as Course : null;
+      const course = getMockCourseBySlug(slug);
+      return course ? redactCms({ ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) }) as Course : null;
     }
   }
 }

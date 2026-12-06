@@ -11,6 +11,7 @@ import { firestoreService } from '@/services/firebase/firestore.service';
 import { auth } from '@/lib/firebase';
 import { updateProfile, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
 import { useEnrollments } from '@/hooks/use-enrollments';
+import { parseFirestoreDate } from '@/services/firebase/enrollment.service';
 import { History, User as UserIcon, ReceiptText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -316,11 +317,11 @@ export function ProfileClient() {
                     </thead>
                     <tbody className="divide-y divide-border">
                       {[...enrollments].sort((a, b) => {
-                        const dateA = a.enrollment.enrolledAt?.toDate?.() || new Date(a.enrollment.enrolledAt || 0);
-                        const dateB = b.enrollment.enrolledAt?.toDate?.() || new Date(b.enrollment.enrolledAt || 0);
+                        const dateA = parseFirestoreDate(a.enrollment.enrolledAt);
+                        const dateB = parseFirestoreDate(b.enrollment.enrolledAt);
                         return dateB.getTime() - dateA.getTime();
                       }).map((item) => {
-                        const date = item.enrollment.enrolledAt?.toDate?.() || new Date(item.enrollment.enrolledAt || 0);
+                        const date = parseFirestoreDate(item.enrollment.enrolledAt);
                         return (
                           <tr key={item.enrollment.courseId} className="hover:bg-muted/10 transition-colors">
                             <td className="px-6 py-4 font-medium text-foreground">

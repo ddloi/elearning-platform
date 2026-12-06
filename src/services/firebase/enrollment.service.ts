@@ -1,35 +1,62 @@
-import { authenticatedApi } from '@/lib/authenticated-api';
+import { ApiError, authenticatedApi } from '@/lib/authenticated-api';
 import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, arrayUnion, collection, query, where, getDocs } from 'firebase/firestore';
 import { doc, getDoc, serverTimestamp, collection, getDocs } from 'firebase/firestore';
+
+export type FirestoreDateLike =
+  | string
+  | number
+  | Date
+  | { toDate?: () => Date; toMillis?: () => number }
+  | ReturnType<typeof serverTimestamp>
+  | null
+  | undefined;
+
+export function parseFirestoreDate(value: FirestoreDateLike): Date {
+  if (!value) return new Date(0);
+  if (value instanceof Date) return value;
+  if (typeof value === 'string' || typeof value === 'number') return new Date(value);
+  if (typeof value === 'object') {
+    if ('toDate' in value && typeof value.toDate === 'function') return value.toDate();
+    if ('toMillis' in value && typeof value.toMillis === 'function') return new Date(value.toMillis());
+  }
+  return new Date(0);
+}
 
 export interface CourseProgress {
   courseId: string;
   completedLessons: string[];
   currentLessonId: string;
-  lastAccessedAt: any;
+  lastAccessedAt: FirestoreDateLike;
   score?: number;
 }
 
 export interface Enrollment {
   id: string;
   courseId: string;
-  enrolledAt: any;
+  enrolledAt: FirestoreDateLike;
   status: 'active' | 'completed';
+}
+
+function shouldUseDemoFallback(error: unknown, isDemo?: boolean): boolean {
+  if (error instanceof ApiError) {
+    // Only fall back when the server CMS/Admin SDK is unconfigured (503) or when explicitly in demo showcase mode and course wasn't found on CMS (404).
+    if (error.status === 503) return true;
+    if (isDemo && error.status === 404) return true;
+    return false;
+  }
+  return Boolean(isDemo);
 }
 
 class EnrollmentService {
   /**
-   * Enroll a user in a course
+   * Enroll a user in a course (authoritative server API with local fallback only for demo / unconfigured 503 mode).
    */
-  async enrollUser(uid: string, courseId: string): Promise<void> {
+  async enrollUser(uid: string, courseId: string, options?: { isDemo?: boolean }): Promise<void> {
     if (!uid) throw new Error('Vui lòng đăng nhập.');
-    await authenticatedApi('/api/learning', { action: 'enroll', courseSlug: courseId });
     try {
       await authenticatedApi('/api/learning', { action: 'enroll', courseSlug: courseId });
-    } catch {
-      // In demo mode or when Firebase Admin server credentials are not yet configured in local environment,
-      // save enrollment locally so learners can experience the full workflow.
+    } catch (error) {
+      if (!shouldUseDemoFallback(error, options?.isDemo)) throw error;
       try {
         if (typeof window !== 'undefined') {
           localStorage.setItem(`eduflow:enrollment:${uid}:${courseId}`, 'active');
@@ -47,29 +74,27 @@ class EnrollmentService {
   }
 
   /**
-   * Check if a user is enrolled
+   * Check if a user is enrolled.
    */
   async checkEnrollment(uid: string, courseId: string): Promise<boolean> {
     if (!uid) return false;
     try {
-      if (typeof window !== 'undefined') {
-        const local = localStorage.getItem(`eduflow:enrollment:${uid}:${courseId}`);
-        if (local === 'active') return true;
-      }
-    } catch {}
-    try {
       const enrollmentRef = doc(db, 'users', uid, 'enrollments', courseId);
       const snap = await getDoc(enrollmentRef);
-      return snap.exists();
-    } catch (error) {
-      throw error;
+      if (snap.exists()) return true;
     } catch {
-      return false;
+      // Fall through to demo local enrollment check only if Firestore read failed or wasn't recorded.
     }
+    try {
+      if (typeof window !== 'undefined') {
+        return localStorage.getItem(`eduflow:enrollment:${uid}:${courseId}`) === 'active';
+      }
+    } catch {}
+    return false;
   }
 
   /**
-   * Get user progress for a course
+   * Get user progress for a course.
    */
   async getCourseProgress(uid: string, courseId: string): Promise<CourseProgress | null> {
     if (!uid) return null;
@@ -78,27 +103,17 @@ class EnrollmentService {
       const progressRef = doc(db, 'users', uid, 'progress', courseId);
       const snap = await getDoc(progressRef);
       if (snap.exists()) {
-        return snap.data() as CourseProgress;
         progress = snap.data() as CourseProgress;
       }
-      return {
-        courseId,
-        completedLessons: [],
-        currentLessonId: '',
-        lastAccessedAt: serverTimestamp()
-      };
-    } catch (error) {
-      throw error;
-    }
     } catch {}
     try {
       if (typeof window !== 'undefined') {
         const local = localStorage.getItem(`eduflow:progress:${uid}:${courseId}`);
         if (local) {
-          const parsed = JSON.parse(local);
+          const parsed = JSON.parse(local) as Partial<CourseProgress>;
           if (progress) {
             const merged = new Set([...progress.completedLessons, ...(parsed.completedLessons || [])]);
-            progress.completedLessons = [...merged];
+            progress = { ...progress, completedLessons: [...merged] };
           } else {
             progress = {
               courseId,
@@ -119,19 +134,18 @@ class EnrollmentService {
   }
 
   /**
-   * Mark a lesson as completed
+   * Mark a lesson as completed.
    */
-  async markLessonCompleted(uid: string, courseId: string, lessonId: string): Promise<void> {
+  async markLessonCompleted(uid: string, courseId: string, lessonId: string, options?: { isDemo?: boolean }): Promise<void> {
     if (!uid) throw new Error('Vui lòng đăng nhập.');
-    await authenticatedApi('/api/learning', { action: 'complete', courseSlug: courseId, lessonId });
     try {
       await authenticatedApi('/api/learning', { action: 'complete', courseSlug: courseId, lessonId });
-    } catch {
-      // Local fallback progress persistence for demo / unconfigured admin mode
+    } catch (error) {
+      if (!shouldUseDemoFallback(error, options?.isDemo)) throw error;
       try {
         if (typeof window !== 'undefined') {
           const key = `eduflow:progress:${uid}:${courseId}`;
-          const existing = JSON.parse(localStorage.getItem(key) || '{"completedLessons":[]}');
+          const existing = JSON.parse(localStorage.getItem(key) || '{"completedLessons":[]}') as { completedLessons?: string[] };
           const set = new Set<string>(existing.completedLessons || []);
           set.add(lessonId);
           localStorage.setItem(key, JSON.stringify({ ...existing, courseId, completedLessons: [...set] }));
@@ -141,15 +155,17 @@ class EnrollmentService {
   }
 
   /**
-   * Update generic progress (e.g. quiz scores)
+   * Update generic progress is disabled on client; quiz scores are written exclusively by server grading.
    */
-  async updateProgress(uid: string, courseId: string, data: Partial<CourseProgress>): Promise<void> {
   async updateProgress(_uid: string, _courseId: string, _data: Partial<CourseProgress>): Promise<void> {
+    void _uid;
+    void _courseId;
+    void _data;
     throw new Error('Điểm bài kiểm tra phải được lưu qua thao tác nộp bài.');
   }
 
   /**
-   * Get all enrollments for a user
+   * Get all enrollments for a user.
    */
   async getEnrolledCourses(uid: string): Promise<Enrollment[]> {
     if (!uid) return [];
@@ -157,10 +173,6 @@ class EnrollmentService {
     try {
       const enrollmentsRef = collection(db, 'users', uid, 'enrollments');
       const snap = await getDocs(enrollmentsRef);
-      return snap.docs.map(d => ({ id: d.id, ...d.data() } as Enrollment));
-    } catch (error) {
-      throw error;
-    }
       snap.forEach(d => {
         enrollments.push({ id: d.id, ...d.data() } as Enrollment);
       });
@@ -185,31 +197,49 @@ class EnrollmentService {
   }
 
   /**
-   * Get progress for all enrolled courses for a user
+   * Get progress for all enrolled courses for a user.
    */
   async getAllProgress(uid: string): Promise<CourseProgress[]> {
     if (!uid) return [];
+    const results: CourseProgress[] = [];
     try {
       const progressRef = collection(db, 'users', uid, 'progress');
       const snap = await getDocs(progressRef);
-      return snap.docs.map(d => d.data() as CourseProgress);
-    } catch (error) {
-      throw error;
-    } catch {
-      return [];
-    }
+      snap.forEach(d => results.push(d.data() as CourseProgress));
+    } catch {}
+    try {
+      if (typeof window !== 'undefined') {
+        const prefix = `eduflow:progress:${uid}:`;
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key?.startsWith(prefix)) {
+            const parsed = JSON.parse(localStorage.getItem(key) || 'null') as Partial<CourseProgress> | null;
+            const courseId = key.slice(prefix.length);
+            if (parsed && !results.some(p => p.courseId === courseId)) {
+              results.push({
+                courseId,
+                completedLessons: parsed.completedLessons || [],
+                currentLessonId: parsed.currentLessonId || '',
+                lastAccessedAt: null,
+              });
+            }
+          }
+        }
+      }
+    } catch {}
+    return results;
   }
 
   /**
    * Reset all progress for a course (learn from scratch).
-   * Deletes the progress document and resets enrollment status to 'active'.
    */
-  async resetCourseProgress(uid: string, courseId: string): Promise<void> {
+  async resetCourseProgress(uid: string, courseId: string, options?: { isDemo?: boolean }): Promise<void> {
     if (!uid) throw new Error('Vui lòng đăng nhập.');
-    await authenticatedApi('/api/learning', { action: 'reset', courseSlug: courseId });
     try {
       await authenticatedApi('/api/learning', { action: 'reset', courseSlug: courseId });
-    } catch {}
+    } catch (error) {
+      if (!shouldUseDemoFallback(error, options?.isDemo)) throw error;
+    }
     try {
       if (typeof window !== 'undefined') {
         localStorage.removeItem(`eduflow:progress:${uid}:${courseId}`);
