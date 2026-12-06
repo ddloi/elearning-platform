@@ -16,6 +16,7 @@ import {
   type GradingQuestion,
 } from '../src/lib/security';
 import { csvCell, serializeCSV } from '../src/app/(admin)/admin/reports/report-utils';
+import { resolveResumeLesson } from '../src/lib/learning-resume';
 
 // ── 1. Quiz Grading Logic ─────────────────────────────────────
 test('gradeQuiz scores single and multi-select questions and checks passing threshold', () => {
@@ -288,4 +289,45 @@ test('slugifyTitle, escapeHtml, and CSV export helpers sanitize untrusted inputs
     ]),
     '"Name","Score"\r\n"\'=EVIL()","95"\r\n"Lan ""A""","100"'
   );
+});
+
+// ── 5. Smart Resume Lesson Resolution ─────────────────────────
+test('resolveResumeLesson prioritizes last-visited incomplete, then currentLessonId, then first incomplete sorted by order', () => {
+  const unsorted = [
+    { id: 30, slug: 'bai-3', title: 'Bài 3', order: 3 },
+    { id: 10, slug: 'bai-1', title: 'Bài 1', order: 1 },
+    { id: 20, slug: 'bai-2', title: 'Bài 2', order: 2 },
+  ];
+
+  // 1. Empty lessons returns null
+  assert.equal(resolveResumeLesson([], null, null), null);
+
+  // 2. Last visited incomplete lesson wins
+  assert.equal(
+    resolveResumeLesson(unsorted, { currentLessonId: 'bai-1', completedLessons: ['bai-1'] }, 'bai-3')?.slug,
+    'bai-3',
+  );
+
+  // 3. Completed lastVisited skips to incomplete currentLessonId
+  assert.equal(
+    resolveResumeLesson(unsorted, { currentLessonId: '20', completedLessons: ['bai-1'] }, 'bai-1')?.slug,
+    'bai-2',
+  );
+
+  // 4. Both completed skips to first incomplete in ascending order
+  assert.equal(
+    resolveResumeLesson(unsorted, { currentLessonId: 'bai-2', completedLessons: ['bai-1', 'bai-2'] }, 'bai-1')?.slug,
+    'bai-3',
+  );
+
+  // 5. All completed falls back cleanly to lastVisited -> current -> sorted[0]
+  assert.equal(
+    resolveResumeLesson(unsorted, { currentLessonId: 'bai-3', completedLessons: ['bai-1', 'bai-2', 'bai-3'] }, 'bai-2')?.slug,
+    'bai-2',
+  );
+  assert.equal(
+    resolveResumeLesson(unsorted, { currentLessonId: 'bai-3', completedLessons: ['bai-1', 'bai-2', 'bai-3'] }, null)?.slug,
+    'bai-3',
+  );
+  assert.equal(resolveResumeLesson(unsorted, null, null)?.slug, 'bai-1');
 });

@@ -12,6 +12,10 @@ import {
   enrollmentMode,
   gradeQuiz,
   redactCms,
+  sanitizeCmsQuery,
+  safeRedirectPath,
+  sendEmailSchema,
+  slugifyTitle,
   type Actor,
 } from '../src/lib/security';
 import { sanitizeRichText, safeMediaUrl } from '../src/lib/server/rich-text';
@@ -230,5 +234,68 @@ test('safeMediaUrl allows valid http/https and relative paths, rejects dangerous
   assert.equal(safeMediaUrl('javascript:alert(1)'), '');
   assert.equal(safeMediaUrl('data:text/html,<script>evil</script>'), '');
   assert.equal(safeMediaUrl('//malicious-domain.com/evil.mp4'), '');
+  assert.equal(safeMediaUrl('/\\\\evil.com/video.mp4'), '');
+  assert.equal(safeMediaUrl('https://example.com/\x07bad.mp4'), '');
+  assert.equal(safeMediaUrl('vbscript:msgbox(1)'), '');
+});
+
+// ── 10. CMS Query Allowlist, Redirect & Header Security ───────
+test('sanitizeCmsQuery enforces endpoint allowlist and rejects relational leaks', () => {
+  const valid = sanitizeCmsQuery('/courses', {
+    filters: { category: { slug: { $eq: 'web-development' } } },
+    sort: ['totalStudents:desc'],
+    pagination: { page: 1, pageSize: 12 },
+  });
+  assert.equal(valid.pagination?.pageSize, 12);
+
+  assert.throws(
+    () => sanitizeCmsQuery('/courses', { filters: { instructor: { email: { $containsi: '@' } } } }),
+    AccessError,
+  );
+  assert.throws(
+    () => sanitizeCmsQuery('/quizzes', { filters: { questions: { id: { $eq: 1 } } } }),
+    AccessError,
+  );
+  assert.throws(
+    () => sanitizeCmsQuery('/courses', { pagination: { pageSize: 999 } }),
+    AccessError,
+  );
+  assert.throws(
+    () => sanitizeCmsQuery('/users', {}),
+    AccessError,
+  );
+});
+
+test('safeRedirectPath blocks open redirects, sendEmailSchema blocks CRLF, and resolveActor enforces status', () => {
+  assert.equal(safeRedirectPath('/courses?search=a'), '/courses?search=a');
+  assert.equal(safeRedirectPath('/checkout/react-nextjs-masterclass'), '/checkout/react-nextjs-masterclass');
+  assert.equal(safeRedirectPath('//evil.com'), null);
+  assert.equal(safeRedirectPath('https://evil.com/phish'), null);
+  assert.equal(safeRedirectPath('\\\\evil\\share'), null);
+  assert.equal(safeRedirectPath('/ok\n'), null);
+
+  assert.equal(
+    sendEmailSchema.safeParse({
+      to: 'student@example.com',
+      subject: "Hello\r\nBcc: evil@attacker.com",
+      html: '<p>Hi</p>',
+    }).success,
+    false,
+  );
+
+  for (const status of ['pending', 'suspended', 'disabled', undefined]) {
+    assert.throws(
+      () => resolveActor('uid-2', 'user@example.com', true, { role: 'student', status }),
+      AccessError,
+    );
+  }
+
+  const longSlug = slugifyTitle('khoa hoc '.repeat(40));
+  assert.ok(longSlug.length <= 150 && !longSlug.endsWith('-'));
+
+  assert.throws(
+    () => gradeQuiz([{ id: 1, options: [] }], { '1': 0 }, 80),
+    (err: unknown) => err instanceof AccessError && err.status === 409,
+  );
 });
 
