@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit --incremental false",
     "test:browser": "node scripts/browser-smoke.cjs",
     "test:security": "tsx --require ./scripts/test-bootstrap.cjs scripts/backend-security.test.ts",
-    "test": "npm run test:security && npm run test:browser"
+    "test:unit": "tsx --require ./scripts/test-bootstrap.cjs scripts/learning-logic.test.ts",
+    "test": "npm run test:security && npm run test:unit && npm run test:browser"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
