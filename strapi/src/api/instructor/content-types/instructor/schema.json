@@ -55,6 +55,10 @@
       "relation": "oneToMany",
       "target": "api::course.course",
       "mappedBy": "instructor"
+    },
+    "firebaseUid": {
+      "type": "string",
+      "unique": true
     }
   }
 }

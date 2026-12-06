@@ -1,6 +1,8 @@
 'use server';
 
-import { strapi } from '@/lib/strapi';
+import { cmsFetch, ownedCourse } from '@/lib/server/cms';
+import { requireActor } from '@/lib/server/auth';
+import { AccessError, safeId, lessonUpdateSchema } from '@/lib/security';
 import { revalidatePath } from 'next/cache';
 
 export interface CreateLessonData {
@@ -21,6 +23,8 @@ export interface CreateLessonData {
  */
 export async function createLessonAction(data: CreateLessonData) {
   try {
+    await ownedCourse(data.courseId, await requireActor());
+    if (!data.title?.trim() || !data.slug?.trim() || !Number.isInteger(data.order) || data.order < 0) throw new AccessError('Thông tin bài học không hợp lệ.', 400);
     const payload = {
       title: data.title,
       slug: data.slug,
@@ -32,7 +36,7 @@ export async function createLessonAction(data: CreateLessonData) {
       isFree: data.isFree,
       course: data.courseId,
     };
-    await strapi.post('/lessons', payload);
+    await cmsFetch('/lessons', {}, 'POST', payload);
     revalidatePath(`/instructor/courses/${data.courseId}/lessons`);
     return { success: true };
   } catch (error: any) {
@@ -47,9 +51,12 @@ export async function createLessonAction(data: CreateLessonData) {
  */
 export async function updateLessonAction(documentId: string, data: Partial<CreateLessonData>, courseId: string) {
   try {
-    const payload = { ...data };
-    delete payload.courseId;
-    await strapi.put(`/lessons/${documentId}`, payload);
+    await verifyLessonOwnership(documentId, courseId);
+    const { courseId: _ignored, ...fields } = data;
+    const parsed = lessonUpdateSchema.safeParse(fields);
+    if (!parsed.success) throw new AccessError('Thông tin bài học không hợp lệ hoặc chứa trường được bảo vệ.', 400);
+    const payload = parsed.data;
+    await cmsFetch(`/lessons/${safeId(documentId)}`, {}, 'PUT', payload);
     revalidatePath(`/instructor/courses/${courseId}/lessons`);
     return { success: true };
   } catch (error: any) {
@@ -63,11 +70,18 @@ export async function updateLessonAction(documentId: string, data: Partial<Creat
  */
 export async function deleteLessonAction(documentId: string, courseId: string) {
   try {
-    await strapi.delete(`/lessons/${documentId}`);
+    await verifyLessonOwnership(documentId, courseId);
+    await cmsFetch(`/lessons/${safeId(documentId)}`, {}, 'DELETE');
     revalidatePath(`/instructor/courses/${courseId}/lessons`);
     return { success: true };
   } catch (error: any) {
     console.error('Failed to delete lesson:', error);
     return { success: false, error: error.message || 'Xóa bài học thất bại' };
   }
+}
+
+async function verifyLessonOwnership(id: string, courseId: string): Promise<void> {
+  const course = await ownedCourse(courseId, await requireActor());
+  const { data } = await cmsFetch(`/lessons/${safeId(id)}`, { populate: { course: true } });
+  if (data?.course?.documentId !== course.documentId) throw new AccessError('Bài học không thuộc khóa học này.');
 }

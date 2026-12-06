@@ -1,87 +1,52 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Các hàm hỗ trợ kiểm tra quyền hạn (Helper functions)
-    function isAuthenticated() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().status == 'active'; }
+    function admin() { return active() && profile().role == 'admin'; }
+    function instructor() { return active() && profile().role == 'instructor'; }
+
+    match /{path=**}/enrollments/{courseId} { allow read: if admin(); }
+    match /users/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasOnly(['uid','email','name','role','status','points','photoURL','completedCourses','createdAt','updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'student'
+        && request.resource.data.status == 'active'
+        && request.resource.data.points == 0
+        && request.resource.data.completedCourses == 0;
+      allow update: if admin() || (owner(uid) && active()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','displayName','bio','phone','avatarUrl','photoURL','updatedAt']));
+      allow delete: if admin() && request.auth.uid != uid;
+
+      match /enrollments/{courseId} { allow read: if (owner(uid) && active()) || admin(); allow write: if false; }
+      match /progress/{courseId} { allow read: if (owner(uid) && active()) || admin(); allow write: if false; }
+      match /quizAttempts/{attemptId} { allow read: if (owner(uid) && active()) || admin(); allow write: if false; }
+      match /certificates/{courseId} { allow read: if (owner(uid) && active()) || admin(); allow write: if false; }
+      match /notes/{lessonId} { allow read, write: if owner(uid) && active(); }
     }
-    
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
+    match /leaderboard/{uid} { allow read: if active(); allow write: if false; }
+    match /wishlist/{uid} { allow read, write: if owner(uid) && active(); }
 
-    // FIX: Kiểm tra document tồn tại trước khi đọc .data.role
-    // tránh crash khi user vừa đăng ký, document chưa được tạo
-    function isAdmin() {
-      return isAuthenticated() && 
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    function isInstructor() {
-      return isAuthenticated() && 
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'instructor';
-    }
-
-    // Cấp quyền cho Admin đọc mọi dữ liệu enrollments trên hệ thống
-    match /{path=**}/enrollments/{courseId} {
-      allow read: if isAdmin();
-    }
-
-    // 1. Hồ sơ người dùng (Users Profile)
-    match /users/{userId} {
-      // Bất kỳ ai đã đăng nhập đều có thể đọc profile (dùng để hiển thị giảng viên, bảng xếp hạng)
-      allow read: if isAuthenticated();
-      // Chỉ có chính chủ hoặc admin mới có quyền sửa đổi profile
-      allow write: if isOwner(userId) || isAdmin();
-
-      // 2. Danh sách khóa học đã mua (Enrollments Subcollection)
-      match /enrollments/{courseId} {
-        // User chỉ được quyền xem và cập nhật dữ liệu khóa học của riêng mình
-        // Admin cũng có quyền đọc để thống kê
-        allow read: if isOwner(userId) || isAdmin();
-        allow write: if isOwner(userId);
-      }
-
-      // 3. Tiến độ học tập khóa học (Progress Subcollection)
-      match /progress/{courseId} {
-        allow read: if isOwner(userId) || isAdmin();
-        allow write: if isOwner(userId);
-      }
-      
-      // 4. Ghi chú cá nhân của học viên (Notes Subcollection)
-      match /notes/{lessonId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      // 5. Lịch sử làm bài trắc nghiệm (Quiz Attempts Subcollection)
-      match /quizAttempts/{quizId} {
-        allow read, write: if isOwner(userId);
-      }
-    }
-    
-    // Bảng xếp hạng điểm số toàn hệ thống (Leaderboard)
-    match /leaderboard/{userId} {
-      allow read: if isAuthenticated();
-      // Chỉ Cloud Functions hoặc chính chủ mới có quyền cập nhật điểm xếp hạng
-      allow write: if isOwner(userId); 
-    }
-
-    // Danh sách khóa học yêu thích (Wishlist)
-    match /wishlist/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-
-    // Hỏi đáp & Bình luận (Comments)
-    match /comments/{commentId} {
-      // Cho phép mọi user đã đăng nhập đọc comment
-      allow read: if isAuthenticated();
-      // Cho phép tạo/xóa comment nếu là user đó
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      // Việc update (like, đánh dấu đã trả lời) cho phép nếu đã đăng nhập
-      allow update: if isAuthenticated();
-      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isInstructor() || isAdmin());
+    match /comments/{id} {
+      allow read: if active();
+      allow create: if active() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.isInstructor == (instructor() || admin())
+        && request.resource.data.likes == 0 && request.resource.data.likedBy.size() == 0;
+      allow update: if active() && (
+        ((resource.data.userId == request.auth.uid || admin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content','updatedAt']))
+        || ((instructor() || admin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replied']))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy','likes'])
+          && request.resource.data.likes == request.resource.data.likedBy.size()
+          && request.resource.data.likedBy.size() == request.resource.data.likedBy.toSet().size()
+          && ((request.resource.data.likedBy.toSet() == resource.data.likedBy.toSet().union([request.auth.uid].toSet()))
+            || (request.resource.data.likedBy.toSet() == resource.data.likedBy.toSet().difference([request.auth.uid].toSet()))))
+      );
+      allow delete: if active() && (resource.data.userId == request.auth.uid || admin());
     }
   }
 }

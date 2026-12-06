@@ -1,7 +1,11 @@
-/**
- * instructor router
- */
-
 import { factories } from '@strapi/strapi';
 
-export default factories.createCoreRouter('api::instructor.instructor');
+export default factories.createCoreRouter('api::instructor.instructor', {
+  config: {
+    find: { policies: ['global::server-access'] }
+,    findOne: { policies: ['global::server-access'] }
+,    create: { policies: ['global::server-access'] }
+,    update: { policies: ['global::server-access'] }
+,    delete: { policies: ['global::server-access'] }
+  }
+});

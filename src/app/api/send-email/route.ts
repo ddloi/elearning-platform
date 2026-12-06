@@ -1,16 +1,20 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
+import { requireActor, errorResponse } from '@/lib/server/auth';
+import { AccessError, requireRole } from '@/lib/security';
 
 export async function POST(request: Request) {
   try {
+    requireRole(await requireActor(request), ['admin']);
     const { to, subject, html } = await request.json();
 
-    if (!to || !subject || !html) {
+    if (typeof to !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || typeof subject !== 'string' || subject.length > 200 || typeof html !== 'string' || html.length > 20000) {
       return NextResponse.json(
         { error: 'Missing required fields (to, subject, html)' },
         { status: 400 }
       );
     }
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) throw new AccessError('Email thông báo chưa được cấu hình.', 503);
 
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
@@ -30,11 +34,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, messageId: info.messageId }, { status: 200 });
-  } catch (error: any) {
-    console.error('Error sending email:', error);
-    return NextResponse.json(
-      { error: 'Failed to send email', details: error.message },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    return errorResponse(error);
   }
 }

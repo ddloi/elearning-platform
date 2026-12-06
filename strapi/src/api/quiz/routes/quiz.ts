@@ -1,7 +1,11 @@
-/**
- * quiz router
- */
-
 import { factories } from '@strapi/strapi';
 
-export default factories.createCoreRouter('api::quiz.quiz');
+export default factories.createCoreRouter('api::quiz.quiz', {
+  config: {
+    find: { policies: ['global::server-access'] }
+,    findOne: { policies: ['global::server-access'] }
+,    create: { policies: ['global::server-access'] }
+,    update: { policies: ['global::server-access'] }
+,    delete: { policies: ['global::server-access'] }
+  }
+});
