@@ -333,7 +333,7 @@ export function CommandPalette() {
                       <span
                         className={cn(
                           "block truncate text-xs",
-                          isSelected ? "text-[var(--ink-blue)]/85" : "text-muted-foreground",
+                          isSelected ? "text-[var(--ink-blue)]" : "text-muted-foreground",
                         )}
                       >
                         {item.subtitle}

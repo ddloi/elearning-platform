@@ -112,11 +112,12 @@ async function extendedScenarios(page) {
     const firstFav = page.locator('button[aria-label^="Lưu khóa học "]').first();
     const favLabel = await firstFav.getAttribute('aria-label');
     assert.ok(favLabel, 'Favorite button should exist on course cards');
-    await firstFav.click();
-    assert.equal(await firstFav.getAttribute('aria-pressed'), 'true');
-    await page.reload({ waitUntil: 'networkidle' });
     const courseTitlePart = favLabel.replace('Lưu khóa học ', '');
+    await firstFav.click();
     const savedBtn = page.getByRole('button', { name: `Bỏ lưu khóa học ${courseTitlePart}`, exact: true });
+    await savedBtn.waitFor();
+    assert.equal(await savedBtn.getAttribute('aria-pressed'), 'true');
+    await page.reload({ waitUntil: 'networkidle' });
     await savedBtn.waitFor();
     assert.equal(await savedBtn.getAttribute('aria-pressed'), 'true');
     await savedBtn.click();
