@@ -1,45 +1,126 @@
 import 'server-only';
 import qs from 'qs';
+import { revalidatePath, revalidateTag } from 'next/cache';
+import { z } from 'zod';
 import { AccessError, requireOwnership, requireRole, safeId, redactCms, courseUpdateSchema, lessonUpdateSchema, type Actor } from '@/lib/security';
 import { optionalActor, requireActor } from './auth';
 import { adminDb } from './firebase-admin';
 
-export async function cmsFetch<T = any>(path: string, params: Record<string, unknown> = {}, method = 'GET', data?: unknown): Promise<T> {
+export interface CmsInstructor {
+  id?: number;
+  documentId?: string;
+  name?: string;
+  firebaseUid?: string;
+}
+
+export interface CmsQuizSummary {
+  id?: number;
+  documentId?: string;
+  title?: string;
+}
+
+export interface CmsCourseRef {
+  id?: number;
+  documentId?: string;
+  slug: string;
+  title?: string;
+  price?: number;
+  isPublished?: boolean;
+  publishedAt?: string | null;
+  instructor?: CmsInstructor | null;
+  lessons?: Array<{
+    id?: number;
+    documentId?: string;
+    slug: string;
+    quiz?: CmsQuizSummary | null;
+  }>;
+}
+
+export interface CmsLessonRef {
+  id?: number;
+  documentId?: string;
+  slug?: string;
+  isFree?: boolean;
+  course?: CmsCourseRef | null;
+}
+
+export interface CmsQuizRef {
+  id?: number;
+  documentId?: string;
+  lesson?: CmsLessonRef | null;
+}
+
+export type CmsFetchOptions = {
+  cache?: RequestCache;
+  next?: { revalidate?: number; tags?: string[] };
+};
+
+export function revalidatePublicCms(): void {
+  try {
+    revalidateTag('cms-public', 'max');
+    revalidatePath('/');
+    revalidatePath('/courses');
+  } catch {
+    // Ignore outside Next.js request/action context (e.g., standalone tests).
+  }
+}
+
+export async function cmsFetch<T = { data: unknown; meta?: unknown }>(
+  path: string,
+  params: Record<string, unknown> = {},
+  method = 'GET',
+  data?: unknown,
+  fetchOptions?: CmsFetchOptions
+): Promise<T> {
   const token = process.env.STRAPI_API_TOKEN;
   if (!token) throw new AccessError('Nội dung trực tuyến chưa được kết nối. Vui lòng liên hệ quản trị viên.', 503);
   const url = new URL(`/api${path}`, process.env.STRAPI_URL || process.env.NEXT_PUBLIC_STRAPI_URL || 'http://localhost:1337');
   url.search = qs.stringify(params, { encodeValuesOnly: true });
-  const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(data === undefined ? {} : { body: JSON.stringify({ data }) }), cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const cacheConfig: RequestInit & { next?: { revalidate?: number; tags?: string[] } } =
+    method === 'GET' && fetchOptions?.next ? { next: fetchOptions.next } : { cache: fetchOptions?.cache || 'no-store' };
+  const response = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    ...(data === undefined ? {} : { body: JSON.stringify({ data }) }),
+    ...cacheConfig,
+    signal: AbortSignal.timeout(10000),
+  });
   if (!response.ok) throw new AccessError(response.status === 404 ? 'Không tìm thấy nội dung.' : 'Không thể cập nhật nội dung. Vui lòng thử lại.', response.status === 404 ? 404 : 502);
   return response.status === 204 ? undefined as T : response.json();
 }
 
-export async function ownedCourse(id: string, actor: Actor) {
-  const { data } = await cmsFetch(`/courses/${safeId(id)}`, { populate: { instructor: true, lessons: { populate: { quiz: true } } } });
+export async function ownedCourse(id: string, actor: Actor): Promise<CmsCourseRef> {
+  const { data } = await cmsFetch<{ data: CmsCourseRef }>(`/courses/${safeId(id)}`, { populate: { instructor: true, lessons: { populate: { quiz: true } } } });
   requireOwnership(actor, data?.instructor?.firebaseUid);
   return data;
 }
 
-export async function requireEnrollment(actor: Actor, course: any): Promise<void> {
+export async function requireEnrollment(actor: Actor, course: { slug?: string; instructor?: CmsInstructor | null }): Promise<void> {
   if (actor.role === 'admin' || (actor.role === 'instructor' && course.instructor?.firebaseUid === actor.uid)) return;
   const enrollment = await adminDb().doc(`users/${actor.uid}/enrollments/${safeId(course.slug)}`).get();
   if (!enrollment.exists || !['active', 'completed'].includes(enrollment.data()?.status)) throw new AccessError('Vui lòng ghi danh khóa học để xem nội dung này.');
 }
 
-export async function readCms(path: string, params: Record<string, any> = {}) {
+export async function readCms(path: string, params: Record<string, unknown> = {}) {
   if (!/^\/(courses|categories|instructors|lessons|quizzes)(\/[a-zA-Z0-9_-]+)?$/.test(path)) throw new AccessError('Nội dung không hợp lệ.', 400);
   const actor = await optionalActor();
+  const pagination = (params.pagination as Record<string, unknown> | undefined) || {};
   if (params.publicationState === 'preview') {
     if (!actor) throw new AccessError('Vui lòng đăng nhập để quản lý nội dung.', 401);
     requireRole(actor, ['admin', 'instructor']);
     if (actor.role !== 'admin' && !path.startsWith('/courses') && !path.startsWith('/lessons')) throw new AccessError('Không có quyền truy cập bản nháp này.');
     if (path.startsWith('/courses')) {
       if (path.split('/').length === 3) await ownedCourse(path.split('/')[2], actor);
-      else if (actor.role === 'instructor') params = { ...params, filters: { $and: [params.filters || {}, { instructor: { firebaseUid: { $eq: actor.uid } } }] } };
+      else if (actor.role === 'instructor') {
+        const existingFilters = params.filters as Record<string, unknown> | undefined;
+        params = { ...params, filters: existingFilters ? { $and: [existingFilters, { instructor: { firebaseUid: { $eq: actor.uid } } }] } : { instructor: { firebaseUid: { $eq: actor.uid } } } };
+      }
     }
     if (path.startsWith('/lessons')) {
-      const result = await cmsFetch(path, { ...params, populate: { course: { populate: { instructor: true } }, quiz: true, attachments: true } });
-      for (const item of Array.isArray(result.data) ? result.data : [result.data]) requireOwnership(actor, item?.course?.instructor?.firebaseUid);
+      const result = await cmsFetch<{ data: CmsLessonRef | CmsLessonRef[] | null }>(path, { ...params, populate: { course: { populate: { instructor: true } }, quiz: true, attachments: true }, status: 'draft' });
+      const items = Array.isArray(result.data) ? result.data : result.data ? [result.data] : [];
+      if (!Array.isArray(result.data) && !result.data) throw new AccessError('Không tìm thấy bài học.', 404);
+      for (const item of items) requireOwnership(actor, item?.course?.instructor?.firebaseUid);
       return redactCms(result);
     }
     const populate = path.startsWith('/courses') ? { instructor: true, category: true, thumbnail: true, lessons: { fields: ['title', 'slug', 'duration', 'order', 'isFree', 'chapter'] } } : {};
@@ -48,8 +129,11 @@ export async function readCms(path: string, params: Record<string, any> = {}) {
   if (path.startsWith('/lessons') || path.startsWith('/quizzes')) {
     const quiz = path.startsWith('/quizzes');
     const populate = quiz ? { questions: { populate: { options: true } }, lesson: { populate: { course: { populate: { instructor: true } } } } } : { course: { populate: { instructor: true } }, quiz: true, attachments: true };
-    const result = await cmsFetch(path, { ...params, populate, status: 'published' });
-    for (const item of Array.isArray(result.data) ? result.data : [result.data]) {
+    const result = await cmsFetch<{ data: (CmsLessonRef & CmsQuizRef) | (CmsLessonRef & CmsQuizRef)[] | null }>(path, { ...params, populate, status: 'published' });
+    if (!Array.isArray(result.data) && !result.data) throw new AccessError('Không tìm thấy nội dung.', 404);
+    const items = Array.isArray(result.data) ? result.data : [result.data];
+    for (const item of items) {
+      if (!item) continue;
       const course = quiz ? item?.lesson?.course : item?.course;
       if (course && (!course.isPublished || !course.publishedAt)) throw new AccessError('Khóa học chưa được xuất bản.', 404);
       if (!course) throw new AccessError('Nội dung chưa được liên kết với khóa học.', 409);
@@ -60,11 +144,24 @@ export async function readCms(path: string, params: Record<string, any> = {}) {
     }
     return redactCms(result);
   }
-  const populate = path.startsWith('/courses') ? { category: true, instructor: { populate: { avatar: true } }, thumbnail: true, lessons: { fields: ['title', 'slug', 'duration', 'order', 'isFree', 'chapter'] }, reviews: { fields: ['rating', 'comment', 'userName', 'userAvatar', 'createdAt'], filters: { isApproved: { $eq: true } } } } : path.startsWith('/instructors') ? { avatar: true } : {};
-  const filters = path.startsWith('/courses') ? { $and: [params.filters || {}, { isPublished: { $eq: true } }] } : params.filters;
-  const result = await cmsFetch(path, { ...params, filters, populate, status: 'published', pagination: { ...params.pagination, pageSize: Math.min(100, Number(params.pagination?.pageSize) || 12) } });
+  const populate = path.startsWith('/courses')
+    ? { category: true, instructor: { populate: { avatar: true } }, thumbnail: true, lessons: { fields: ['title', 'slug', 'duration', 'order', 'isFree', 'chapter'] }, reviews: { fields: ['rating', 'comment', 'userName', 'userAvatar', 'createdAt'], filters: { isApproved: { $eq: true } } } }
+    : path.startsWith('/instructors')
+      ? { avatar: true }
+      : {};
+  const existingFilters = params.filters as Record<string, unknown> | undefined;
+  const filters = path.startsWith('/courses')
+    ? (existingFilters ? { $and: [existingFilters, { isPublished: { $eq: true } }] } : { isPublished: { $eq: true } })
+    : existingFilters;
+  const result = await cmsFetch<{ data: CmsCourseRef | CmsCourseRef[] | null; meta?: unknown }>(
+    path,
+    { ...params, filters, populate, status: 'published', pagination: { ...pagination, pageSize: Math.min(100, Number(pagination.pageSize) || 12) } },
+    'GET',
+    undefined,
+    { next: { revalidate: 60, tags: ['cms-public'] } }
+  );
   if (path.startsWith('/courses')) {
-    if (Array.isArray(result.data)) result.data = result.data.filter((course: any) => course.isPublished === true && course.publishedAt);
+    if (Array.isArray(result.data)) result.data = result.data.filter(course => course.isPublished === true && course.publishedAt);
     else if (!result.data?.isPublished || !result.data?.publishedAt) throw new AccessError('Khóa học chưa được xuất bản.', 404);
   }
   return redactCms(result);
@@ -78,17 +175,25 @@ export async function mutateCms(method: string, path: string, input: Record<stri
     await ownedCourse(match[2], actor);
     if ('isPublished' in input || 'publishedAt' in input) requireRole(actor, ['admin']);
   } else {
-    const { data } = await cmsFetch(path, { populate: { course: { populate: { instructor: true } } } });
+    const { data } = await cmsFetch<{ data: CmsLessonRef }>(path, { populate: { course: { populate: { instructor: true } } } });
     requireOwnership(actor, data?.course?.instructor?.firebaseUid);
   }
-  const schema = match[1] === 'courses' ? courseUpdateSchema.omit({ categoryId: true }).extend({ category: courseUpdateSchema.shape.categoryId, publishedAt: courseUpdateSchema.shape.title.nullable() }) : lessonUpdateSchema;
+  const schema = match[1] === 'courses'
+    ? courseUpdateSchema.omit({ categoryId: true }).extend({ category: courseUpdateSchema.shape.categoryId, publishedAt: z.string().max(100).nullable().optional() })
+    : lessonUpdateSchema;
   if (method === 'PUT' && !schema.safeParse(input).success) throw new AccessError('Dữ liệu cập nhật không hợp lệ.', 400);
-  const allowed = match[1] === 'courses' ? ['title', 'slug', 'description', 'shortDescription', 'price', 'duration', 'difficulty', 'category', 'isPublished', 'publishedAt'] : ['title', 'slug', 'content', 'videoUrl', 'duration', 'order', 'chapter', 'isFree'];
+  const allowed = match[1] === 'courses'
+    ? ['title', 'slug', 'description', 'shortDescription', 'price', 'duration', 'difficulty', 'category', 'isPublished', 'publishedAt']
+    : ['title', 'slug', 'content', 'videoUrl', 'duration', 'order', 'chapter', 'isFree'];
   const data = Object.fromEntries(Object.entries(input).filter(([key]) => allowed.includes(key)));
   if (match[1] === 'courses' && method === 'PUT' && typeof input.isPublished === 'boolean') {
     delete data.publishedAt;
     await cmsFetch(path, {}, method, data);
-    return cmsFetch(`${path}/${input.isPublished ? 'publish' : 'unpublish'}`, {}, 'POST', {});
+    const updated = await cmsFetch(`${path}/${input.isPublished ? 'publish' : 'unpublish'}`, {}, 'POST', {});
+    revalidatePublicCms();
+    return updated;
   }
-  return cmsFetch(path, {}, method, method === 'DELETE' ? undefined : data);
+  const result = await cmsFetch(path, {}, method, method === 'DELETE' ? undefined : data);
+  revalidatePublicCms();
+  return result;
 }

@@ -1,18 +1,59 @@
 import { z } from 'zod';
+
 /** Shared, side-effect-free authorization and grading rules. */
 export const courseUpdateSchema = z.object({
-  title: z.string().trim().min(3).max(200).optional(), slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
-  description: z.string().max(100000).optional(), shortDescription: z.string().max(3000).optional(),
-  price: z.number().finite().nonnegative().optional(), duration: z.number().int().nonnegative().optional(),
-  difficulty: z.enum(['beginner', 'intermediate', 'advanced']).optional(), categoryId: z.number().int().positive().optional(),
+  title: z.string().trim().min(3).max(200).optional(),
+  slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  description: z.string().max(100000).optional(),
+  shortDescription: z.string().max(3000).optional(),
+  price: z.number().finite().nonnegative().optional(),
+  duration: z.number().int().nonnegative().optional(),
+  difficulty: z.enum(['beginner', 'intermediate', 'advanced']).optional(),
+  categoryId: z.number().int().positive().optional(),
   isPublished: z.boolean().optional(),
 }).strict();
-export const lessonUpdateSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(), slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
-  content: z.string().max(200000).optional(), videoUrl: z.string().max(2000).optional(),
-  duration: z.number().int().nonnegative().optional(), order: z.number().int().nonnegative().optional(),
-  chapter: z.string().max(200).optional(), isFree: z.boolean().optional(),
+
+export const courseCreateSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  description: z.string().trim().min(1).max(100000),
+  shortDescription: z.string().max(3000).optional(),
+  price: z.number().finite().nonnegative().optional(),
+  duration: z.number().int().nonnegative().optional(),
+  difficulty: z.enum(['beginner', 'intermediate', 'advanced']),
+  categoryId: z.number().int().positive().optional(),
+  instructorId: z.number().int().positive().optional(),
 }).strict();
+
+export const lessonUpdateSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  content: z.string().max(200000).optional(),
+  videoUrl: z.string().max(2000).optional(),
+  duration: z.number().int().nonnegative().optional(),
+  order: z.number().int().nonnegative().optional(),
+  chapter: z.string().max(200).optional(),
+  isFree: z.boolean().optional(),
+}).strict();
+
+export const lessonCreateSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  slug: z.string().regex(/^[a-z0-9-]+$/),
+  content: z.string().max(200000),
+  videoUrl: z.string().max(2000).optional(),
+  duration: z.number().int().nonnegative().optional(),
+  order: z.number().int().nonnegative(),
+  chapter: z.string().max(200).optional(),
+  isFree: z.boolean().optional(),
+  courseId: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/),
+}).strict();
+
+export const sendEmailSchema = z.object({
+  to: z.email().max(254),
+  subject: z.string().trim().min(1).max(200),
+  html: z.string().trim().min(1).max(20000),
+}).strict();
+
 export class AccessError extends Error {
   constructor(message: string, public status = 403) { super(message); }
 }
@@ -74,6 +115,63 @@ export function gradeQuiz(questions: GradingQuestion[], answers: Record<string, 
   }
   const score = Math.round(earnedPoints / totalPoints * 100);
   return { score, correct, total: questions.length, earnedPoints, totalPoints, passed: score >= passingScore };
+}
+
+export interface CompletionLesson {
+  slug: string;
+  quiz?: { id?: number | string; documentId?: string } | null;
+}
+
+export interface CompletionAttempt {
+  quizId?: string | number;
+  passed?: boolean;
+}
+
+/** Verify all course lessons are completed and every linked quiz has at least one passing attempt. */
+export function evaluateCourseCompletion(
+  lessons: CompletionLesson[],
+  completedLessonSlugs: Iterable<string>,
+  attempts: CompletionAttempt[]
+): boolean {
+  if (!lessons.length) return false;
+  const completed = new Set(completedLessonSlugs);
+  const lessonsDone = lessons.every(lesson => completed.has(lesson.slug));
+  if (!lessonsDone) return false;
+  return lessons.every(lesson => {
+    if (!lesson.quiz) return true;
+    const docId = lesson.quiz.documentId !== undefined ? String(lesson.quiz.documentId) : '';
+    const numId = lesson.quiz.id !== undefined ? String(lesson.quiz.id) : '';
+    return attempts.some(
+      attempt => attempt.passed === true && (
+        (docId !== '' && String(attempt.quizId) === docId) ||
+        (numId !== '' && String(attempt.quizId) === numId)
+      )
+    );
+  });
+}
+
+/** Convert Vietnamese or Latin titles into URL-safe lowercase slugs. */
+export function slugifyTitle(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[\s_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Escape untrusted text before inserting into HTML templates. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /** Remove answer keys and identity linkage from any public CMS payload. */

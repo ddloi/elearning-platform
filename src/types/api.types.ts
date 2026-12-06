@@ -6,9 +6,9 @@ export interface Review {
   rating: number;
   comment: string;
   userName: string;
-  userEmail: string;
+  userEmail?: string;
   userAvatar?: string;
-  firebaseUid: string;
+  firebaseUid?: string;
   isApproved: boolean;
   courseId: number;
   createdAt: string;

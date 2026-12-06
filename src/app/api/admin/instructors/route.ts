@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (!process.env.STRAPI_API_TOKEN) throw new AccessError('Vui lòng kết nối CMS trước khi tạo giảng viên.', 503);
     const user = await adminAuth().createUser({ email: input.data.email, password: input.data.password, displayName: input.data.fullName, emailVerified: false });
     createdUid = user.uid;
-    const instructor = await cmsFetch('/instructors', { status: 'published' }, 'POST', { name: input.data.fullName, slug: `instructor-${user.uid.toLowerCase()}`, firebaseUid: user.uid });
+    const instructor = await cmsFetch<{ data: { documentId: string } }>('/instructors', { status: 'published' }, 'POST', { name: input.data.fullName, slug: `instructor-${user.uid.toLowerCase()}`, firebaseUid: user.uid });
     await adminDb().doc(`users/${user.uid}`).set({ uid: user.uid, email: input.data.email, name: input.data.fullName, role: 'instructor', status: 'active', instructorDocumentId: instructor.data.documentId, points: 0, completedCourses: 0, createdAt: FieldValue.serverTimestamp() });
     return NextResponse.json({ success: true });
   } catch (error) {

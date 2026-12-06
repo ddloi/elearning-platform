@@ -1,19 +1,19 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
 import { requireActor, errorResponse } from '@/lib/server/auth';
-import { AccessError, requireRole } from '@/lib/security';
+import { AccessError, requireRole, sendEmailSchema } from '@/lib/security';
 
 export async function POST(request: Request) {
   try {
     requireRole(await requireActor(request), ['admin']);
-    const { to, subject, html } = await request.json();
-
-    if (typeof to !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || typeof subject !== 'string' || subject.length > 200 || typeof html !== 'string' || html.length > 20000) {
+    const parsed = sendEmailSchema.safeParse(await request.json());
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: 'Missing required fields (to, subject, html)' },
+        { error: 'Missing or invalid required fields (to, subject, html)' },
         { status: 400 }
       );
     }
+    const { to, subject, html } = parsed.data;
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) throw new AccessError('Email thông báo chưa được cấu hình.', 503);
 
     const transporter = nodemailer.createTransport({

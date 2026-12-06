@@ -42,7 +42,7 @@ export default function InstructorCommentsPage() {
         instructorName: comment.instructorName || undefined,
         userId: user.uid,
         userName: user.displayName || 'Giảng viên',
-        userAvatar: user.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.email}`,
+        userAvatar: user.avatarUrl || null,
         isInstructor: true,
         content: replyTexts[comment.id].trim(),
         parentId: comment.id

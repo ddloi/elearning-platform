@@ -1,5 +1,5 @@
 // Auto-generated mock data fallback extracted from Strapi SQLite database
-import type { Course, CourseCard, Category, Lesson, Quiz, CourseQueryParams, StrapiResponse } from '@/types';
+import type { Course, CourseCard, Category, Lesson, CourseQueryParams, StrapiResponse } from '@/types';
 
 export const MOCK_CATEGORIES: Category[] = [
   {
@@ -280,44 +280,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 1,
-              "text": "Mục tiêu chính của React & Next.js Masterclass 2026 là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 3,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 5
         },
         "createdAt": "2026-08-04T04:29:40.627Z",
@@ -331,8 +294,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học React & Next.js Masterclass 2026 rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 1,
         "createdAt": "2026-08-04T04:29:40.821Z",
@@ -441,44 +402,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 2,
-              "text": "Mục tiêu chính của React & Next.js Masterclass 2026 là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 4,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 6
         },
         "createdAt": "2026-08-04T04:29:40.627Z",
@@ -492,8 +416,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học React & Next.js Masterclass 2026 rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 2,
         "createdAt": "2026-08-04T04:29:40.821Z",
@@ -602,44 +524,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 5,
-              "text": "Mục tiêu chính của UI/UX Design với Figma Pro là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 7,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 11
         },
         "createdAt": "2026-08-04T04:29:40.908Z",
@@ -653,8 +538,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học UI/UX Design với Figma Pro rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 3,
         "createdAt": "2026-08-04T04:29:41.048Z",
@@ -763,44 +646,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 6,
-              "text": "Mục tiêu chính của UI/UX Design với Figma Pro là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 8,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 12
         },
         "createdAt": "2026-08-04T04:29:40.908Z",
@@ -814,8 +660,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học UI/UX Design với Figma Pro rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 4,
         "createdAt": "2026-08-04T04:29:41.048Z",
@@ -924,44 +768,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 9,
-              "text": "Mục tiêu chính của Docker & Kubernetes cho Developer là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 11,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 17
         },
         "createdAt": "2026-08-04T04:29:41.124Z",
@@ -975,8 +782,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Docker & Kubernetes cho Developer rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 5,
         "createdAt": "2026-08-04T04:29:41.260Z",
@@ -1085,44 +890,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 10,
-              "text": "Mục tiêu chính của Docker & Kubernetes cho Developer là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 12,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 18
         },
         "createdAt": "2026-08-04T04:29:41.124Z",
@@ -1136,8 +904,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Docker & Kubernetes cho Developer rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 6,
         "createdAt": "2026-08-04T04:29:41.260Z",
@@ -1246,44 +1012,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 13,
-              "text": "Mục tiêu chính của Lập trình Backend với Node.js & Express là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 15,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 23
         },
         "createdAt": "2026-08-04T04:29:41.331Z",
@@ -1297,8 +1026,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Lập trình Backend với Node.js & Express rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 7,
         "createdAt": "2026-08-04T04:29:41.489Z",
@@ -1407,44 +1134,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 14,
-              "text": "Mục tiêu chính của Lập trình Backend với Node.js & Express là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 16,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 24
         },
         "createdAt": "2026-08-04T04:29:41.331Z",
@@ -1458,8 +1148,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Lập trình Backend với Node.js & Express rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 8,
         "createdAt": "2026-08-04T04:29:41.489Z",
@@ -1568,44 +1256,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 17,
-              "text": "Mục tiêu chính của TypeScript Advanced Patterns & Architecture là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 19,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 29
         },
         "createdAt": "2026-08-04T04:29:41.562Z",
@@ -1619,8 +1270,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học TypeScript Advanced Patterns & Architecture rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 9,
         "createdAt": "2026-08-04T04:29:41.690Z",
@@ -1729,44 +1378,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 18,
-              "text": "Mục tiêu chính của TypeScript Advanced Patterns & Architecture là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 20,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 30
         },
         "createdAt": "2026-08-04T04:29:41.562Z",
@@ -1780,8 +1392,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học TypeScript Advanced Patterns & Architecture rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 10,
         "createdAt": "2026-08-04T04:29:41.690Z",
@@ -1890,44 +1500,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 21,
-              "text": "Mục tiêu chính của Data Science & AI Masterclass 2026 là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 23,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 35
         },
         "createdAt": "2026-08-04T04:29:41.759Z",
@@ -1941,8 +1514,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Data Science & AI Masterclass 2026 rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 11,
         "createdAt": "2026-08-04T04:29:41.894Z",
@@ -2051,44 +1622,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 22,
-              "text": "Mục tiêu chính của Data Science & AI Masterclass 2026 là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 24,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 36
         },
         "createdAt": "2026-08-04T04:29:41.759Z",
@@ -2102,8 +1636,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Data Science & AI Masterclass 2026 rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 12,
         "createdAt": "2026-08-04T04:29:41.894Z",
@@ -2212,44 +1744,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 25,
-              "text": "Mục tiêu chính của Digital Marketing từ A đến Z là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 27,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 41
         },
         "createdAt": "2026-08-04T04:29:41.962Z",
@@ -2263,8 +1758,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Digital Marketing từ A đến Z rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 13,
         "createdAt": "2026-08-04T04:29:42.079Z",
@@ -2373,44 +1866,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 26,
-              "text": "Mục tiêu chính của Digital Marketing từ A đến Z là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 28,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 42
         },
         "createdAt": "2026-08-04T04:29:41.962Z",
@@ -2424,8 +1880,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Digital Marketing từ A đến Z rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 14,
         "createdAt": "2026-08-04T04:29:42.079Z",
@@ -2534,44 +1988,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 29,
-              "text": "Mục tiêu chính của SEO & Search Engine Optimization Masterclass là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 31,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 47
         },
         "createdAt": "2026-08-04T04:29:42.153Z",
@@ -2585,8 +2002,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học SEO & Search Engine Optimization Masterclass rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 15,
         "createdAt": "2026-08-04T04:29:42.274Z",
@@ -2695,44 +2110,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 30,
-              "text": "Mục tiêu chính của SEO & Search Engine Optimization Masterclass là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 32,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 48
         },
         "createdAt": "2026-08-04T04:29:42.153Z",
@@ -2746,8 +2124,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học SEO & Search Engine Optimization Masterclass rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 16,
         "createdAt": "2026-08-04T04:29:42.274Z",
@@ -2856,44 +2232,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 33,
-              "text": "Mục tiêu chính của Social Media & Content Marketing Strategy là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 35,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 53
         },
         "createdAt": "2026-08-04T04:29:42.341Z",
@@ -2907,8 +2246,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Social Media & Content Marketing Strategy rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 17,
         "createdAt": "2026-08-04T04:29:42.462Z",
@@ -3017,44 +2354,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 34,
-              "text": "Mục tiêu chính của Social Media & Content Marketing Strategy là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 36,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 54
         },
         "createdAt": "2026-08-04T04:29:42.341Z",
@@ -3068,8 +2368,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Social Media & Content Marketing Strategy rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 18,
         "createdAt": "2026-08-04T04:29:42.462Z",
@@ -3178,44 +2476,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 37,
-              "text": "Mục tiêu chính của Google Ads & Performance Marketing là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 39,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 59
         },
         "createdAt": "2026-08-04T04:29:42.532Z",
@@ -3229,8 +2490,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Google Ads & Performance Marketing rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 19,
         "createdAt": "2026-08-04T04:29:42.650Z",
@@ -3339,44 +2598,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 38,
-              "text": "Mục tiêu chính của Google Ads & Performance Marketing là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 40,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 60
         },
         "createdAt": "2026-08-04T04:29:42.532Z",
@@ -3390,8 +2612,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Google Ads & Performance Marketing rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 20,
         "createdAt": "2026-08-04T04:29:42.650Z",
@@ -3500,44 +2720,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 41,
-              "text": "Mục tiêu chính của Email Marketing & Customer Automation là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 43,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 65
         },
         "createdAt": "2026-08-04T04:29:42.718Z",
@@ -3551,8 +2734,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Email Marketing & Customer Automation rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 21,
         "createdAt": "2026-08-04T04:29:42.838Z",
@@ -3661,44 +2842,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 42,
-              "text": "Mục tiêu chính của Email Marketing & Customer Automation là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 44,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 66
         },
         "createdAt": "2026-08-04T04:29:42.718Z",
@@ -3712,8 +2856,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Email Marketing & Customer Automation rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 22,
         "createdAt": "2026-08-04T04:29:42.838Z",
@@ -3822,44 +2964,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 45,
-              "text": "Mục tiêu chính của Growth Hacking & Marketing Analytics là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 47,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 71
         },
         "createdAt": "2026-08-04T04:29:42.918Z",
@@ -3873,8 +2978,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Growth Hacking & Marketing Analytics rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 23,
         "createdAt": "2026-08-04T04:29:43.036Z",
@@ -3983,44 +3086,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 46,
-              "text": "Mục tiêu chính của Growth Hacking & Marketing Analytics là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 48,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 72
         },
         "createdAt": "2026-08-04T04:29:42.918Z",
@@ -4034,8 +3100,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Growth Hacking & Marketing Analytics rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 24,
         "createdAt": "2026-08-04T04:29:43.036Z",
@@ -4144,44 +3208,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 49,
-              "text": "Mục tiêu chính của Lập trình Mobile với Flutter & React Native là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 51,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 77
         },
         "createdAt": "2026-08-04T04:29:43.107Z",
@@ -4195,8 +3222,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Lập trình Mobile với Flutter & React Native rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 25,
         "createdAt": "2026-08-04T04:29:43.264Z",
@@ -4305,44 +3330,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 50,
-              "text": "Mục tiêu chính của Lập trình Mobile với Flutter & React Native là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 52,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 78
         },
         "createdAt": "2026-08-04T04:29:43.107Z",
@@ -4356,8 +3344,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Lập trình Mobile với Flutter & React Native rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 26,
         "createdAt": "2026-08-04T04:29:43.264Z",
@@ -4466,44 +3452,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 53,
-              "text": "Mục tiêu chính của Mastering UI/UX Systems & Micro-Interactions là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 55,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 83
         },
         "createdAt": "2026-08-04T04:29:43.340Z",
@@ -4517,8 +3466,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Mastering UI/UX Systems & Micro-Interactions rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 27,
         "createdAt": "2026-08-04T04:29:43.463Z",
@@ -4627,44 +3574,7 @@ export const MOCK_COURSES: Course[] = [
           "description": "Bài kiểm tra trắc nghiệm đánh giá mức độ hiểu bài của bạn.",
           "timeLimit": 15,
           "passingScore": 80,
-          "questions": [
-            {
-              "id": 54,
-              "text": "Mục tiêu chính của Mastering UI/UX Systems & Micro-Interactions là gì?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Cung cấp giải pháp tối ưu và thực chiến",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ lý thuyết suông không áp dụng được",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 1
-            },
-            {
-              "id": 56,
-              "text": "Yếu tố quan trọng nhất khi làm chủ kỹ năng này?",
-              "type": "single_choice",
-              "options": [
-                {
-                  "text": "Thực hành liên tục và làm project",
-                  "isCorrect": true
-                },
-                {
-                  "text": "Chỉ xem video mà không gõ code",
-                  "isCorrect": false
-                }
-              ],
-              "explanation": "",
-              "points": 50,
-              "order": 2
-            }
-          ],
+          "questions": [],
           "lessonId": 84
         },
         "createdAt": "2026-08-04T04:29:43.340Z",
@@ -4678,8 +3588,6 @@ export const MOCK_COURSES: Course[] = [
         "rating": 5,
         "comment": "Khóa học Mastering UI/UX Systems & Micro-Interactions rất tuyệt vời, nội dung cô đọng dễ áp dụng!",
         "userName": "Học viên K26",
-        "userEmail": "student@example.com",
-        "firebaseUid": "mock_uid",
         "isApproved": true,
         "courseId": 28,
         "createdAt": "2026-08-04T04:29:43.463Z",
