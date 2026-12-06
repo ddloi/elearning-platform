@@ -195,39 +195,45 @@ export function CourseCard({
         className,
       )}
     >
-      <button
-        type="button"
-        onClick={() => toggleFavorite(course.slug, userId)}
-        aria-pressed={favorite}
-        aria-label={
-          favorite
-            ? `Bỏ lưu khóa học ${course.title}`
-            : `Lưu khóa học ${course.title}`
-        }
-        className="absolute left-3 top-3 z-10 flex size-11 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-      >
-        <Heart
-          className={cn(
-            "size-4",
-            favorite ? "fill-rose-500 text-rose-500" : "",
-          )}
+      <div className="relative">
+        <Link
+          href={"/courses/" + course.slug}
+          tabIndex={-1}
           aria-hidden="true"
-        />
-      </button>
+          className="block"
+        >
+          <CourseCover course={course} />
+        </Link>
+        {course.isDemo && (
+          <span className="pointer-events-none absolute right-3 top-3 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-700">
+            Minh họa
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => toggleFavorite(course.slug, userId)}
+          aria-pressed={favorite}
+          aria-label={
+            favorite
+              ? `Bỏ lưu khóa học ${course.title}`
+              : `Lưu khóa học ${course.title}`
+          }
+          className="absolute bottom-3 right-3 z-10 flex size-11 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-sm transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <Heart
+            className={cn(
+              "size-4",
+              favorite ? "fill-rose-500 text-rose-500" : "",
+            )}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
       <Link
         href={"/courses/" + course.slug}
-        className="flex flex-1 flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+        className="flex flex-1 flex-col p-5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
       >
-        <div className="relative">
-          <CourseCover course={course} />
-          {course.isDemo && (
-            <span className="absolute right-3 top-3 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-700">
-              Minh họa
-            </span>
-          )}
-        </div>
-        <div className="flex flex-1 flex-col p-5">
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
             <span className="rounded-md bg-muted px-2 py-1">
               {difficultyLabels[course.difficulty] || "Cơ bản"}
             </span>
@@ -267,7 +273,6 @@ export function CourseCard({
               <ArrowUpRight className="size-4" />
             </span>
           </div>
-        </div>
       </Link>
     </div>
   );

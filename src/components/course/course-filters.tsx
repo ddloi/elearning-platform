@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useCourseStore } from "@/stores/course-store";
 import { DIFFICULTY_OPTIONS, SORT_OPTIONS } from "@/lib/constants";
 import type { CourseDifficulty } from "@/types";
 import { useQuery } from "@tanstack/react-query";
 import { coursesApi } from "@/services/api/courses.api";
-import { useDebounce } from "@/hooks/use-debounce";
 
 export function CourseFilters({ onReset }: { onReset?: () => void }) {
   const {
@@ -19,14 +18,14 @@ export function CourseFilters({ onReset }: { onReset?: () => void }) {
     resetFilters,
   } = useCourseStore();
   const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInput = draft && draft.base === filters.search ? draft.value : filters.search;
-  const debouncedSearch = useDebounce(searchInput, 250);
 
   useEffect(() => {
-    if (debouncedSearch !== filters.search) {
-      setSearch(debouncedSearch);
-    }
-  }, [debouncedSearch, filters.search, setSearch]);
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
@@ -62,7 +61,15 @@ export function CourseFilters({ onReset }: { onReset?: () => void }) {
               type="search"
               placeholder="Tên khóa học, kỹ năng..."
               value={searchInput}
-              onChange={(e) => setDraft({ base: filters.search, value: e.target.value })}
+              onChange={(e) => {
+                const nextValue = e.target.value;
+                setDraft({ base: filters.search, value: nextValue });
+                if (timerRef.current) clearTimeout(timerRef.current);
+                timerRef.current = setTimeout(() => {
+                  setDraft(null);
+                  setSearch(nextValue);
+                }, 220);
+              }}
               className={selectClass + " pl-9"}
             />
           </div>
@@ -148,6 +155,7 @@ export function CourseFilters({ onReset }: { onReset?: () => void }) {
         <button
           type="button"
           onClick={() => {
+            if (timerRef.current) clearTimeout(timerRef.current);
             setDraft(null);
             handleReset();
           }}
