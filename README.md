@@ -50,44 +50,50 @@
 - **Q&A & Discussion Management:** Answer student questions, moderate comments, and engage with learners.
 
 ### 🛡️ Administrator Portal
-- **Platform Overview:** High-level metrics on total active users, courses published, revenue trends, and platform engagement.
+- **Platform Overview:** High-level metrics on total active users, courses published, and platform engagement.
 - **User Governance:** Manage student and instructor accounts, role assignments, and permissions.
 - **Course Moderation:** Review submitted courses before public publication.
+- **CSV Data Export:** Safe CSV reports with spreadsheet injection escaping for enrollments, users, and courses.
 
 ---
 
-## 🏗️ System Architecture
+## 🏗️ System Architecture & Security Boundaries
 
 ```text
-                               ┌────────────────────────┐
-                               │   Next.js App Router   │
-                               │   (Frontend & BFF)     │
-                               └──────────┬─────────────┘
-                                          │
-                  ┌───────────────────────┴───────────────────────┐
-                  ▼                                               ▼
-     ┌────────────────────────┐                      ┌────────────────────────┐
-     │   Strapi Headless CMS  │                      │   Firebase Ecosystem   │
-     ├────────────────────────┤                      ├────────────────────────┤
-     │ • Course Catalog       │                      │ • User Authentication  │
-     │ • Curriculum Modules   │                      │ • Progress Data Store  │
-     │ • Lessons & Media      │                      │ • Certificate Records  │
-     │ • Category Taxonomy    │                      │ • Real-time Sync       │
-     └────────────────────────┘                      └────────────────────────┘
+                                ┌────────────────────────┐
+                                │   Next.js App Router   │
+                                │   (Frontend & BFF)     │
+                                └──────────┬─────────────┘
+                                           │
+                   ┌───────────────────────┴───────────────────────┐
+                   ▼                                               ▼
+      ┌────────────────────────┐                      ┌────────────────────────┐
+      │   Strapi Headless CMS  │                      │   Firebase Ecosystem   │
+      ├────────────────────────┤                      ├────────────────────────┤
+      │ • Course Catalog       │                      │ • User Authentication  │
+      │ • Curriculum Modules   │                      │ • Progress Data Store  │
+      │ • Lessons & Media      │                      │ • Certificate Records  │
+      │ • Category Taxonomy    │                      │ • Real-time Sync       │
+      │ • Server API Token     │                      │ • Server-side Admin SDK│
+      └────────────────────────┘                      └────────────────────────┘
 ```
+
+- **Server-Authoritative Boundaries:** Course mutations, enrollments, quiz evaluations, and certificate issuance are authorized and verified on the Next.js server boundary via Firebase Admin SDK.
+- **Zero Client Credential Leakage:** Strapi private tokens and Firebase Admin private keys are `server-only` and strictly stripped from all client payloads.
+- **Anti-Tampering:** Roles cannot be self-escalated from client requests.
 
 ---
 
 ## 🛠️ Tech Stack & Tooling
 
-- **Core Framework:** Next.js 16 (Turbopack, App Router, Server Components & Server Actions), React 19, TypeScript 5
-- **Styling:** Tailwind CSS v4, Radix / Base UI Primitives, Lucide Icons, tw-animate-css
+- **Core Framework:** Next.js 16 (App Router, Server Components & Server Actions), React 19, TypeScript 5
+- **Styling:** Tailwind CSS v4, Base UI Primitives, Lucide Icons, tw-animate-css
 - **State Management & Caching:** TanStack React Query v5, Zustand v5
 - **Backend & CMS:** Strapi Headless CMS (REST API with qs query filters)
-- **Identity & Data Sync:** Firebase Authentication & Cloud Firestore
+- **Identity & Data Sync:** Firebase Authentication & Cloud Firestore (Client SDK & Firebase Admin SDK)
 - **Data Visualization:** Recharts
-- **Emails:** Nodemailer (SMTP transactional order & progress updates)
-- **Deployment:** Vercel (Edge-optimized Next.js deployment)
+- **Security & Sanitization:** sanitize-html, zod, server-only
+- **Testing:** Playwright, axe-core (WCAG 2.1 AA), Node.js native test runner
 
 ---
 
@@ -96,7 +102,8 @@
 ### Prerequisites
 - Node.js `>= 20.x`
 - npm or pnpm
-- (Optional) Strapi CMS instance running locally or on cloud
+- A Firebase Project (with Authentication & Firestore enabled)
+- (Optional) Strapi CMS v4/v5 instance running locally or on cloud
 
 ### 1. Clone & Install Dependencies
 ```bash
@@ -106,16 +113,72 @@ npm install
 ```
 
 ### 2. Environment Configuration
-Copy `.env.example` to `.env.local` and populate your credentials:
+Copy `.env.example` to `.env.local`:
 ```bash
 cp .env.example .env.local
 ```
 
-### 3. Launch Development Server
+#### A. Firebase Configuration (Client & Admin)
+1. **Client SDK:** In Firebase Console -> Project Settings -> General -> Your apps -> Web app -> Copy config values into `NEXT_PUBLIC_FIREBASE_*`.
+2. **Admin SDK (Server):** In Firebase Console -> Project Settings -> Service accounts -> Click **Generate new private key** -> Download JSON.
+3. Set the following in `.env.local`:
+   ```env
+   FIREBASE_PROJECT_ID=your_project_id
+   FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@your_project_id.iam.gserviceaccount.com
+   FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+   ```
+
+#### B. Strapi Headless CMS Configuration
+1. Start Strapi (located under `strapi/`):
+   ```bash
+   cd strapi
+   npm install
+   npm run develop
+   ```
+2. In Strapi Admin Dashboard (`http://localhost:1337/admin`):
+   - Go to **Settings** -> **API Tokens** -> **Create new API Token**.
+   - Type: `Full access` or `Custom` (Read/Write on Courses, Lessons, Categories, Instructors, Quizzes).
+   - Copy token into `STRAPI_API_TOKEN` in `.env.local`.
+
+#### C. Initial Safe Admin Setup
+To create the initial platform administrator securely:
+1. Register an account through the UI at `/register`.
+2. Verify the email in Firebase Authentication Console.
+3. In Cloud Firestore Console, open the `users` collection, find the document with your `uid`, and set:
+   ```json
+   {
+     "role": "admin",
+     "status": "active"
+   }
+   ```
+4. This ensures no client can arbitrarily elevate themselves to admin without administrative console access.
+
+---
+
+## 🧪 Testing & Quality Assurance
+
+### Run Security & Authoritative Engine Tests
+Tests schema validations, role boundaries, CSRF shields, quiz grading, and HTML/media sanitization:
 ```bash
-npm run dev
+npm run test:security
 ```
-Open **[http://localhost:3000](http://localhost:3000)** in your browser.
+
+### Run End-to-End Browser & Accessibility Smoke Tests
+Executes Playwright browser tests across viewports (360px mobile, 390px mobile, 1440px desktop), dark mode, WCAG 2.1 AA accessibility checks with axe-core, and user interaction flows:
+```bash
+npm run test:browser
+```
+
+### TypeScript Validation
+```bash
+npm run typecheck
+```
+
+### Production Build
+```bash
+npm run build
+npm run start
+```
 
 ---
 
@@ -125,4 +188,6 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 - **GitHub:** [@ddloi](https://github.com/ddloi)
 - **Email:** [dangdailoi732006@gmail.com](mailto:dangdailoi732006@gmail.com)
 - **LinkedIn:** [ddloi](https://www.linkedin.com/in/ddloi)
+- **Institution:** HUFLIT (Ho Chi Minh City University of Foreign Languages & Information Technology)
+
 - **Institution:** HUFLIT (Ho Chi Minh City University of Foreign Languages & Information Technology)
