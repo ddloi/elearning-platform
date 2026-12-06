@@ -175,13 +175,13 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
   return (
     <Card className="overflow-hidden border-border/50 shadow-sm bg-black w-full aspect-video rounded-xl relative group flex items-center justify-center">
       {hasError ? (
-        <div className="flex flex-col items-center justify-center p-6 text-center text-destructive">
+        <div role="alert" className="flex flex-col items-center justify-center p-6 text-center text-white">
           <AlertCircle className="w-12 h-12 mb-4 opacity-80" />
           <p className="font-medium text-lg">Không thể tải video</p>
           <p className="text-sm mt-2 max-w-md opacity-80">
-            Vui lòng kiểm tra lại đường dẫn video trong hệ thống. <br />
-            (Lưu ý: Bạn phải dùng link file gốc .mp4 từ Firebase/Cloudinary, không dùng link YouTube)
+            Kiểm tra kết nối mạng hoặc thử tải lại video. Nếu lỗi vẫn xảy ra, hãy báo giảng viên qua phần Hỏi đáp.
           </p>
+          <button type="button" onClick={() => setHasError(false)} className="mt-4 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 focus-visible:outline-white">Thử tải lại</button>
         </div>
       ) : (
         <video
@@ -189,6 +189,8 @@ export function VideoPlayer({ videoUrl, savedTime = 0, onTimeUpdate, onComplete 
           src={videoUrl}
           className="w-full h-full object-contain"
           controls
+          aria-label="Video bài học"
+          preload="metadata"
           controlsList="nodownload"
           onLoadedMetadata={handleLoadedMetadata}
           onTimeUpdate={handleTimeUpdate}

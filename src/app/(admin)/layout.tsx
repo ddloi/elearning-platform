@@ -1,27 +1,16 @@
-'use client';
-
-import { AdminGuard } from '@/components/auth/admin-guard';
 import { AdminSidebar } from '@/components/layout/admin-sidebar';
 import { DashboardHeader } from '@/components/layout/dashboard-header';
+import { AdminGuard } from '@/components/auth/admin-guard';
 
-/**
- * Layout Quản Trị Viên (Admin): Bao bọc khu vực bảng điều khiển dành cho Admin hệ thống.
- */
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <AdminGuard>
-      <div className="flex h-screen bg-muted/10 overflow-hidden">
-        <aside className="w-64 hidden lg:block flex-shrink-0 z-20">
-          <AdminSidebar />
-        </aside>
-        
-        <div className="flex-1 flex flex-col w-full h-full overflow-hidden">
-          {/* We reuse the dashboard header but it will adapt to context */}
+      <div className="flex min-h-screen bg-muted/35">
+        <aside aria-label="Điều hướng chính" className="fixed inset-y-0 z-40 hidden w-64 lg:block print:hidden"><AdminSidebar /></aside>
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
           <DashboardHeader />
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 relative">
-            <div className="max-w-7xl mx-auto w-full">
-              {children}
-            </div>
+          <main id="main-content" tabIndex={-1} className="flex-1 p-4 outline-none sm:p-6 lg:p-8 print:p-0">
+            <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
         </div>
       </div>

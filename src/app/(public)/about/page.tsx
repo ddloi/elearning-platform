@@ -1,89 +1,89 @@
-import { GraduationCap, Users, Target, Award } from 'lucide-react';
-import { APP_NAME } from '@/lib/constants';
+import Link from "next/link";
+import { ArrowUpRight, BookOpen, Compass, Sprout } from "lucide-react";
 
-const stats = [
-  { value: '500+', label: 'Khóa học' },
-  { value: '50K+', label: 'Học viên' },
-  { value: '100+', label: 'Giảng viên' },
-  { value: '4.8', label: 'Đánh giá' },
-];
-
-const values = [
-  {
-    icon: Target,
-    title: 'Chất lượng hàng đầu',
-    description: 'Nội dung bài giảng được thiết kế tỉ mỉ, cập nhật liên tục theo xu hướng công nghệ mới nhất.',
-  },
-  {
-    icon: Users,
-    title: 'Cộng đồng sôi động',
-    description: 'Học hỏi không chỉ từ giảng viên mà còn từ hàng ngàn học viên khác trong cộng đồng.',
-  },
-  {
-    icon: Award,
-    title: 'Thực tiễn & Áp dụng',
-    description: 'Mọi khóa học đều đi kèm dự án thực tế giúp bạn có thể tự tin áp dụng vào công việc ngay.',
-  },
-];
-
-/**
- * Trang Giới Thiệu: Thông tin chi tiết về nền tảng E-Learning và đội ngũ.
- */
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-background pt-24 pb-20">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-
-        {/* Hero */}
-        <div className="max-w-3xl mb-20">
-          <span className="text-sm font-medium text-primary tracking-wide uppercase inline-flex items-center gap-2">
-            <span className="w-6 h-px bg-primary" />
-            Về chúng tôi
+    <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
+      <div className="grid items-center gap-12 lg:grid-cols-2">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-semibold text-primary">
+            <Sprout className="size-4" /> Về EduFlow
           </span>
-          <h1 className="mt-4 text-4xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-tight">
-            Sứ mệnh của {APP_NAME}
+          <h1 className="mt-6 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+            Việc học bắt đầu
+            <br />
+            từ một câu hỏi.
           </h1>
-          <p className="mt-5 text-lg text-muted-foreground leading-relaxed">
-            Chúng tôi tin rằng giáo dục là chìa khóa để mở khóa tiềm năng của mỗi người.
-            {APP_NAME} được tạo ra với sứ mệnh mang lại nền giáo dục chất lượng cao,
-            dễ tiếp cận cho tất cả mọi người tại Việt Nam.
+          <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground">
+            “Nếu mình thử thì sao?” EduFlow được tạo ra để biến sự tò mò đó
+            thành một hành trình học rõ ràng, từng bước một.
+          </p>
+          <Link
+            href="/courses"
+            className="mt-8 inline-flex min-h-12 items-center gap-3 rounded-xl bg-primary px-6 font-semibold text-primary-foreground"
+          >
+            Khám phá hành trình của bạn <ArrowUpRight className="size-5" />
+          </Link>
+        </div>
+        <div className="rounded-[2rem] bg-[var(--surface-peach)] p-8 text-[var(--ink-peach)] sm:p-12">
+          <Compass className="size-12" aria-hidden="true" />
+          <p className="mt-8 text-3xl font-bold leading-snug">
+            Không cần biết hết.
+            <br />
+            Chỉ cần muốn bắt đầu.
+          </p>
+          <p className="mt-6 leading-relaxed">
+            Một nơi để tìm khóa học, lưu lại điều đã hiểu, đặt câu hỏi và trở
+            lại bài học khi bạn sẵn sàng.
           </p>
         </div>
-
-        {/* Stats — no cards, just clean numbers */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-20 pb-20 border-b border-border">
-          {stats.map((stat) => (
-            <div key={stat.label}>
-              <div className="text-4xl font-bold text-foreground tabular-nums">{stat.value}</div>
-              <div className="mt-1 text-sm text-muted-foreground">{stat.label}</div>
+      </div>
+      <section className="mt-20 border-t border-border pt-12">
+        <h2 className="text-2xl font-bold sm:text-3xl">
+          Chúng tôi muốn việc học trở nên...
+        </h2>
+        <div className="mt-8 grid gap-8 md:grid-cols-3">
+          {[
+            {
+              title: "Dễ bắt đầu",
+              text: "Nội dung, cấp độ và cấu trúc khóa học được đặt ở nơi bạn dễ tìm. Bạn có thể chọn điểm xuất phát phù hợp với mình.",
+            },
+            {
+              title: "Có sự tiếp nối",
+              text: "Tiến độ và ghi chú giúp bạn quay lại đúng chỗ, thay vì phải bắt đầu lại từ đầu mỗi lần mở bài học.",
+            },
+            {
+              title: "Thành thật và rõ ràng",
+              text: "Thông tin minh họa được phân biệt với nội dung đang sử dụng. Trạng thái lưu, lỗi và kết quả học tập được thể hiện rõ.",
+            },
+          ].map((item) => (
+            <div key={item.title}>
+              <h3 className="text-lg font-bold">{item.title}</h3>
+              <p className="mt-3 text-sm leading-7 text-muted-foreground">
+                {item.text}
+              </p>
             </div>
           ))}
         </div>
-
-        {/* Core Values */}
-        <div className="mb-20">
-          <h2 className="text-2xl font-bold text-foreground mb-10">Giá trị cốt lõi</h2>
-          <div className="grid md:grid-cols-3 gap-10">
-            {values.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.title} className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary flex-shrink-0 mt-0.5">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-foreground text-base">{item.title}</h3>
-                    <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      </section>
+      <section className="mt-16 flex flex-col justify-between gap-6 rounded-2xl bg-muted p-8 sm:flex-row sm:items-center">
+        <div>
+          <BookOpen className="mb-3 size-6 text-primary" />
+          <h2 className="text-xl font-bold">
+            Một sản phẩm đang tiếp tục lớn lên
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            EduFlow là dự án học tập được phát triển bởi Đặng Đại Lợi. Những
+            phản hồi cụ thể giúp chúng tôi cải thiện trải nghiệm từng ngày.
+          </p>
         </div>
-
-      </div>
+        <Link
+          href="/contact"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 font-semibold text-primary"
+        >
+          Gửi góp ý <ArrowUpRight className="size-4" />
+        </Link>
+      </section>
     </div>
   );
 }

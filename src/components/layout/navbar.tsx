@@ -1,195 +1,196 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { GraduationCap, Moon, Sun, Menu } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet';
-import { useTheme } from 'next-themes';
-import { NAV_LINKS, APP_NAME } from '@/lib/constants';
-import { cn } from '@/lib/utils';
-import { useAuthStore } from '@/stores/auth-store';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { GraduationCap, Moon, Sun, Menu, ArrowUpRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { useTheme } from "next-themes";
+import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/stores/auth-store";
 
-/**
- * Thanh điều hướng chính (Header/Navbar) nằm trên cùng của website.
- */
+const links = [
+  { href: "/", label: "Trang chủ" },
+  { href: "/courses", label: "Khám phá khóa học" },
+  { href: "/about", label: "Về EduFlow" },
+  { href: "/contact", label: "Hỗ trợ" },
+];
+
+const subscribeToHydration = () => () => {};
+
 export function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false,
+  );
+  const { resolvedTheme, setTheme } = useTheme();
   const { user, isAuthenticated } = useAuthStore();
   const pathname = usePathname();
-
-  useEffect(() => {
-    setMounted(true);
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  return (
-    <header
-      className={cn(
-        'fixed top-0 left-0 right-0 z-50 transition-all duration-200',
-        scrolled
-          ? 'bg-background/95 backdrop-blur-md border-b border-border shadow-sm'
-          : 'bg-transparent'
-      )}
+  const destination =
+    user?.role === "admin"
+      ? "/admin"
+      : user?.role === "instructor"
+        ? "/instructor"
+        : "/dashboard";
+  const dark = resolvedTheme === "dark";
+  const themeToggle = (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      className="size-11 rounded-xl"
+      aria-label={
+        dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"
+      }
     >
-      <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo — clean, no gradient, no pulse dot */}
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <GraduationCap className="w-4.5 h-4.5 text-primary-foreground" />
-            </div>
-            <span className="text-lg font-bold tracking-tight text-foreground">
-              {APP_NAME}
-            </span>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-0.5">
-            {NAV_LINKS.map((link) => {
-              const isActive = pathname === link.href || (link.href !== '/' && pathname?.startsWith(link.href));
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={cn(
-                    "px-3.5 py-2 rounded-lg text-sm font-medium transition-colors duration-150",
-                    isActive 
-                      ? "text-primary underline underline-offset-[6px] decoration-2 decoration-primary" 
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                  )}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center gap-2">
-            {mounted && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                className="w-9 h-9 rounded-lg"
-                aria-label="Toggle theme">
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
-              </Button>
-            )}
-
-            {mounted && isAuthenticated && user ? (
-              <div className="flex items-center gap-2 ml-1">
-                <Link href="/dashboard">
-                  <Button size="sm" className="h-9 px-4 text-sm font-medium rounded-lg">Dashboard</Button>
-                </Link>
-                <Link href="/dashboard">
-                  <Avatar className="w-8 h-8 border border-border cursor-pointer">
-                    <AvatarImage src={user.avatarUrl || undefined} />
-                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-                      {user.displayName.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                </Link>
-              </div>
-            ) : mounted ? (
-              <div className="flex items-center gap-2 ml-1">
-                <Link href="/login">
-                  <Button variant="ghost" size="sm" className="h-9 px-4 text-sm font-medium rounded-lg">Sign In</Button>
-                </Link>
-                <Link href="/register">
-                  <Button size="sm" className="h-9 px-5 text-sm font-medium rounded-lg">
-                    Bắt đầu học
-                  </Button>
-                </Link>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Mobile */}
-          <div className="flex lg:hidden items-center gap-1">
-            {mounted && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                className="w-9 h-9 rounded-lg"
-                aria-label="Toggle theme">
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </Button>
-            )}
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger
-                render={<Button variant="ghost" size="icon" className="w-9 h-9 rounded-lg" />}
+      {mounted && dark ? (
+        <Sun className="size-5" />
+      ) : (
+        <Moon className="size-5" />
+      )}
+    </Button>
+  );
+  return (
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background">
+      <nav
+        aria-label="Điều hướng chính"
+        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-20 lg:px-8"
+      >
+        <Link
+          href="/"
+          aria-label="EduFlow — Trang chủ"
+          className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight"
+        >
+          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <GraduationCap className="size-6" />
+          </span>
+          EduFlow<span className="-ml-1 text-primary">.</span>
+        </Link>
+        <div className="hidden items-center gap-1 lg:flex">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
+              className={cn(
+                "rounded-xl px-4 py-3 text-sm font-semibold transition-colors",
+                (
+                  link.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(link.href)
+                )
+                  ? "bg-primary/8 text-primary"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
+        <div className="hidden items-center gap-2 lg:flex">
+          {themeToggle}
+          {mounted && isAuthenticated ? (
+            <Link
+              href={destination}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              Không gian của tôi <ArrowUpRight className="size-4" />
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold hover:bg-muted"
               >
-                <Menu className="w-5 h-5" />
-              </SheetTrigger>
-              <SheetContent side="right" className="w-72 p-0">
-                <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-                <div className="flex flex-col h-full">
-                  <div className="flex items-center gap-2 p-5 border-b border-border">
-                    <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-                      <GraduationCap className="w-4 h-4 text-primary-foreground" />
-                    </div>
-                    <span className="font-bold text-base">{APP_NAME}</span>
-                  </div>
-
-                  <nav className="flex-1 py-4 px-3">
-                    <div className="space-y-0.5">
-                      {NAV_LINKS.map((link) => {
-                        const isActive = pathname === link.href || (link.href !== '/' && pathname?.startsWith(link.href));
-                        return (
-                          <Link
-                            key={link.href}
-                            href={link.href}
-                            onClick={() => setMobileOpen(false)}
-                            className={cn(
-                              "flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors",
-                              isActive
-                                ? "text-primary underline underline-offset-[6px] decoration-2 decoration-primary bg-primary/5"
-                                : "text-muted-foreground hover:text-foreground hover:bg-muted/60"
-                            )}
-                          >
-                            {link.label}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </nav>
-
-                  <div className="p-4 border-t border-border space-y-2">
-                    {isAuthenticated ? (
-                      <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
-                        <Button className="w-full rounded-lg font-medium">Dashboard</Button>
-                      </Link>
-                    ) : (
-                      <>
-                        <Link href="/login" onClick={() => setMobileOpen(false)}>
-                          <Button variant="outline" className="w-full rounded-lg font-medium">Sign In</Button>
-                        </Link>
-                        <Link href="/register" onClick={() => setMobileOpen(false)}>
-                          <Button className="w-full rounded-lg font-medium">
-                            Bắt đầu học miễn phí
-                          </Button>
-                        </Link>
-                      </>
+                Đăng nhập
+              </Link>
+              <Link
+                href="/register"
+                className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Bắt đầu học
+              </Link>
+            </>
+          )}
+        </div>
+        <div className="flex items-center lg:hidden">
+          {themeToggle}
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label="Mở menu điều hướng"
+                />
+              }
+            >
+              <Menu className="size-5" />
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[min(90vw,340px)] p-6">
+              <SheetTitle className="flex items-center gap-2 text-xl">
+                <GraduationCap className="size-6 text-primary" /> EduFlow
+              </SheetTitle>
+              <nav
+                aria-label="Điều hướng trên điện thoại"
+                className="mt-8 flex flex-col gap-2"
+              >
+                {links.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileOpen(false)}
+                    aria-current={pathname === link.href ? "page" : undefined}
+                    className={cn(
+                      "rounded-xl px-4 py-3 font-medium",
+                      pathname === link.href
+                        ? "bg-primary/10 text-primary"
+                        : "hover:bg-muted",
                     )}
-                  </div>
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+              <div className="mt-8 flex flex-col gap-3 border-t border-border pt-6">
+                {mounted && isAuthenticated ? (
+                  <Link
+                    href={destination}
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl bg-primary p-3 text-center font-semibold text-primary-foreground"
+                  >
+                    Không gian của tôi
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href="/register"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl bg-primary p-3 text-center font-semibold text-primary-foreground"
+                    >
+                      Tạo tài khoản
+                    </Link>
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl border border-border p-3 text-center font-semibold"
+                    >
+                      Đăng nhập
+                    </Link>
+                  </>
+                )}
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </nav>
     </header>

@@ -22,7 +22,7 @@ export class CommentsService {
   /**
    * Subscribe to real-time comments for a specific lesson
    */
-  subscribeToLessonComments(lessonId: string, callback: (comments: Comment[]) => void) {
+  subscribeToLessonComments(lessonId: string, callback: (comments: Comment[]) => void, onError?: (error: Error) => void) {
     const q = query(
       collection(db, this.collectionName),
       where('lessonId', '==', lessonId)
@@ -44,7 +44,7 @@ export class CommentsService {
       callback(comments);
     }, (error) => {
       console.error('Error fetching comments:', error);
-      callback([]); // Return empty array on error (e.g. index missing initially)
+      onError?.(error);
     });
   }
 

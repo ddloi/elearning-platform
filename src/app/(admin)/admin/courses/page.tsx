@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -14,15 +15,23 @@ type Filter = 'all' | 'published' | 'draft';
  * Trang Quản Lý Khóa Học (Admin): Phê duyệt, xóa hoặc ẩn các khóa học trên toàn hệ thống.
  */
 export default function AdminCoursesPage() {
+  return <Suspense fallback={<p role="status">Đang tải bộ lọc…</p>}><AdminCoursesContent /></Suspense>;
+}
+
+function AdminCoursesContent() {
+  const searchParams = useSearchParams();
   const [courses, setCourses] = useState<Course[]>([]);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const requestedFilter = searchParams.get('filter');
+  const initialFilter: Filter = requestedFilter === 'draft' || requestedFilter === 'published' ? requestedFilter : 'all';
+  const [selectedFilter, setFilter] = useState<{ query: string | null; value: Filter } | null>(null);
+  const filter = selectedFilter?.query === requestedFilter ? selectedFilter.value : initialFilter;
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  const fetchCourses = async () => {
+  const fetchCourses = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
-      setLoading(true);
       const res = await strapi.findMany<Course>('courses', {
         sort: ['createdAt:desc'],
         populate: { instructor: { fields: ['name', 'title'] } },
@@ -30,7 +39,7 @@ export default function AdminCoursesPage() {
         publicationState: 'preview',
       }, { 
         cache: 'no-store',
-        token: process.env.NEXT_PUBLIC_STRAPI_TOKEN 
+         
       });
       setCourses(res.data || []);
     } catch (err) {
@@ -40,7 +49,24 @@ export default function AdminCoursesPage() {
     }
   };
 
-  useEffect(() => { fetchCourses(); }, []);
+  useEffect(() => {
+    let active = true;
+    strapi.findMany<Course>('courses', {
+      sort: ['createdAt:desc'],
+      populate: { instructor: { fields: ['name', 'title'] } },
+      pagination: { pageSize: 100 },
+      publicationState: 'preview',
+    }, { cache: 'no-store' }).then(res => {
+      if (active) {
+        setCourses(res.data || []);
+        setLoading(false);
+      }
+    }).catch(err => {
+      console.error(err);
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   const handleApprove = async (documentId: string, title: string) => {
     if (!confirm(`Duyệt và xuất bản khóa học "${title}"?`)) {
@@ -51,11 +77,6 @@ export default function AdminCoursesPage() {
     try {
       // Cập nhật custom flag VÀ built-in field
       await strapi.put(`/courses/${documentId}`, { isPublished: true, publishedAt: new Date().toISOString() });
-      // Strapi v5: publish the document
-      await fetch(`${process.env.NEXT_PUBLIC_STRAPI_URL || 'http://localhost:1337'}/api/courses/${documentId}/actions/publish`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${process.env.NEXT_PUBLIC_STRAPI_TOKEN || ''}`, 'Content-Type': 'application/json' },
-      });
       await fetchCourses();
     } catch {
       // Try simpler approach: just update isPublished flag
@@ -80,12 +101,6 @@ export default function AdminCoursesPage() {
       // Update custom flag AND the built-in Strapi publishedAt field
       await strapi.put(`/courses/${documentId}`, { isPublished: false, publishedAt: null });
       
-      // Strapi v5: unpublish the document explicitly just in case
-      const res = await fetch(`${process.env.NEXT_PUBLIC_STRAPI_URL || 'http://localhost:1337'}/api/courses/${documentId}/actions/unpublish`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${process.env.NEXT_PUBLIC_STRAPI_TOKEN || ''}`, 'Content-Type': 'application/json' },
-      });
-      
       await fetchCourses();
     } catch (err) {
       console.error(err);
@@ -106,7 +121,7 @@ export default function AdminCoursesPage() {
     setActionLoading(documentId + '-delete');
     try {
       await strapi.delete(`/courses/${documentId}`);
-      setCourses(prev => prev.filter(c => (c as any).documentId !== documentId));
+      setCourses(prev => prev.filter(c => c.documentId !== documentId));
     } catch {
       alert('Xóa thất bại. Hãy kiểm tra lại quyền API trong Strapi.');
     } finally {
@@ -114,7 +129,7 @@ export default function AdminCoursesPage() {
     }
   };
 
-  const isCoursePublished = (c: Course) => c.isPublished === true && Boolean(c.publishedAt);
+  const isCoursePublished = (c: Course) => c.isPublished === true;
 
   const filtered = courses.filter(c => {
     const matchSearch = c.title?.toLowerCase().includes(search.toLowerCase());
@@ -163,7 +178,7 @@ export default function AdminCoursesPage() {
               key={f}
               variant={filter === f ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setFilter(f)}
+              aria-pressed={filter === f} onClick={() => setFilter({ query: requestedFilter, value: f })}
               className={filter === f ? 'gradient-primary text-white border-0' : ''}
             >
               {f === 'all' ? 'Tất cả' : f === 'published' ? '✅ Đã duyệt' : '🕐 Chờ duyệt'}
@@ -192,7 +207,7 @@ export default function AdminCoursesPage() {
               ) : (
                 filtered.map((course) => {
                   const isPublished = isCoursePublished(course);
-                  const docId = String((course as any).documentId || course.id);
+                  const docId = String(course.documentId || course.id);
                   const isApproving = actionLoading === docId + '-approve';
                   const isRejecting = actionLoading === docId + '-reject';
                   const isRevoking = actionLoading === docId + '-revoke';
@@ -204,7 +219,7 @@ export default function AdminCoursesPage() {
                         <div className="font-semibold text-foreground">{course.title}</div>
                         <div className="text-xs text-muted-foreground mt-0.5">{course.difficulty} • {course.price === 0 ? 'Miễn phí' : `${course.price?.toLocaleString()}đ`}</div>
                       </td>
-                      <td className="px-6 py-4 text-muted-foreground">{(course.instructor as any)?.name || (course.instructor as any)?.username || '---'}</td>
+                      <td className="px-6 py-4 text-muted-foreground">{course.instructor?.name || '---'}</td>
                       <td className="px-6 py-4">{course.totalStudents || 0}</td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${

@@ -1,105 +1,242 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Star, Clock, Users } from 'lucide-react';
-import type { CourseCard as CourseCardType } from '@/types';
-import { cn, formatPrice, formatDuration, getCourseImage } from '@/lib/utils';
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowUpRight, Clock, Star } from "lucide-react";
+import type { CourseCard as CourseCardType } from "@/types";
+import { cn, formatPrice, formatDuration } from "@/lib/utils";
 
-interface CourseCardProps {
-  course: CourseCardType;
-  className?: string;
-}
+const themes = [
+  {
+    surface: "bg-[oklch(0.91_0.07_260)]",
+    ink: "text-[oklch(0.34_0.15_260)]",
+    fill: "#5276d9",
+    light: "#f0f4ff",
+  },
+  {
+    surface: "bg-[oklch(0.9_0.07_310)]",
+    ink: "text-[oklch(0.34_0.12_310)]",
+    fill: "#a068c0",
+    light: "#f8effc",
+  },
+  {
+    surface: "bg-[oklch(0.91_0.07_155)]",
+    ink: "text-[oklch(0.3_0.08_155)]",
+    fill: "#3f9976",
+    light: "#eafff4",
+  },
+  {
+    surface: "bg-[oklch(0.91_0.07_65)]",
+    ink: "text-[oklch(0.35_0.1_50)]",
+    fill: "#ca7a4a",
+    light: "#fff2e8",
+  },
+];
 
-const difficultyConfig: Record<string, { label: string; className: string }> = {
-  beginner: { label: 'Beginner', className: 'bg-success/10 text-success border-success/20' },
-  intermediate: { label: 'Intermediate', className: 'bg-warning/10 text-warning border-warning/20' },
-  advanced: { label: 'Advanced', className: 'bg-destructive/10 text-destructive border-destructive/20' },
+const difficultyLabels = {
+  beginner: "Cơ bản",
+  intermediate: "Trung cấp",
+  advanced: "Nâng cao",
 };
 
-/**
- * Thẻ hiển thị thông tin tóm tắt của một khóa học (Ảnh, tên, giá, giảng viên).
- */
-export function CourseCard({ course, className }: CourseCardProps) {
-  const imageUrl = getCourseImage(course);
-
+/** Shared cover renders real thumbnails when supplied; otherwise a local vector topic cover. */
+export function CourseCover({
+  course,
+  className,
+}: {
+  course: CourseCardType;
+  className?: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const category = course.category?.slug || course.slug;
+  const index =
+    [...category].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) %
+    themes.length;
+  const theme = themes[index];
+  const image = course.thumbnail?.url;
   return (
-    <Link href={`/courses/${course.slug}`} className={cn("block group h-full", className)}>
-      <Card className="overflow-hidden border border-border/50 bg-card hover:border-primary/30 card-hover h-full flex flex-col">
-        {/* Thumbnail */}
-        <div className="aspect-video relative overflow-hidden bg-muted flex-shrink-0">
-          <img 
-            src={imageUrl} 
-            alt={course.title} 
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-          
-          {/* Discount Badge */}
-          {course.originalPrice && (
-            <div className="absolute top-3 right-3 z-10">
-              <Badge className="bg-destructive text-destructive-foreground border-0 text-xs font-semibold rounded-full px-2.5">
-                -{Math.round((1 - course.price / course.originalPrice) * 100)}%
-              </Badge>
-            </div>
+    <div
+      className={cn(
+        "relative flex aspect-[16/10] overflow-hidden p-5",
+        theme.surface,
+        theme.ink,
+        className,
+      )}
+    >
+      {image && !imageFailed ? (
+        <Image
+          src={image}
+          onError={() => setImageFailed(true)}
+          alt=""
+          loading="lazy"
+          fill
+          unoptimized
+          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : (
+        <>
+          <span className="relative z-10 max-w-[75%] text-sm font-bold">
+            {course.category?.name || "Khám phá điều mới"}
+          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 260 140"
+            className="absolute bottom-0 left-0 h-[85%] w-full"
+          >
+            {index === 1 ? (
+              <>
+                <circle cx="100" cy="80" r="50" fill={theme.fill} />
+                <rect
+                  x="110"
+                  y="40"
+                  width="80"
+                  height="80"
+                  rx="16"
+                  fill={theme.light}
+                  transform="rotate(12 150 80)"
+                />
+                <path d="M150 60l25 40h-50z" fill={theme.fill} />
+                <circle cx="206" cy="104" r="13" fill="#f2b475" />
+              </>
+            ) : index === 2 ? (
+              <>
+                <path d="M45 119H220" stroke={theme.fill} strokeWidth="3" />
+                <rect
+                  x="60"
+                  y="83"
+                  width="28"
+                  height="35"
+                  rx="6"
+                  fill={theme.fill}
+                />
+                <rect
+                  x="102"
+                  y="56"
+                  width="28"
+                  height="62"
+                  rx="6"
+                  fill={theme.fill}
+                />
+                <rect
+                  x="144"
+                  y="32"
+                  width="28"
+                  height="86"
+                  rx="6"
+                  fill={theme.fill}
+                />
+                <circle cx="200" cy="48" r="20" fill={theme.light} />
+                <path
+                  d="M189 49l8 8 15-17"
+                  stroke={theme.fill}
+                  strokeWidth="4"
+                  fill="none"
+                />
+              </>
+            ) : (
+              <>
+                <rect
+                  x="48"
+                  y="34"
+                  width="166"
+                  height="93"
+                  rx="12"
+                  fill={theme.fill}
+                />
+                <rect
+                  x="58"
+                  y="49"
+                  width="146"
+                  height="68"
+                  rx="6"
+                  fill={theme.light}
+                />
+                <path
+                  d="M104 67L88 82l16 15m50-30l16 15-16 15m-23-33l-9 37"
+                  stroke={theme.fill}
+                  strokeWidth="6"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="218" cy="40" r="16" fill="#fae8a1" />
+              </>
+            )}
+          </svg>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function CourseCard({
+  course,
+  className,
+}: {
+  course: CourseCardType;
+  className?: string;
+}) {
+  const hasReviews = course.totalReviews > 0 && !course.isDemo;
+  return (
+    <Link
+      href={"/courses/" + course.slug}
+      className={cn(
+        "group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary",
+        className,
+      )}
+    >
+      <div className="relative">
+        <CourseCover course={course} />
+        {course.isDemo && (
+          <span className="absolute right-3 top-3 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-slate-700">
+            Minh họa
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
+          <span className="rounded-md bg-muted px-2 py-1">
+            {difficultyLabels[course.difficulty] || "Cơ bản"}
+          </span>
+          {course.duration > 0 && (
+            <span className="flex items-center gap-1">
+              <Clock className="size-3.5" />
+              {formatDuration(course.duration)}
+            </span>
           )}
         </div>
-
-        <CardContent className="p-5 flex flex-col flex-1 gap-4">
-          {/* Category & Difficulty */}
-          <div className="flex items-center gap-2">
-            {course.category && (
-              <Badge variant="outline" className="text-[10px] sm:text-xs rounded-full px-2 py-0.5" style={{ borderColor: course.category.color, color: course.category.color }}>
-                {course.category.name}
-              </Badge>
-            )}
-            <Badge className={cn("text-[10px] sm:text-xs rounded-full px-2 py-0.5 border border-border", difficultyConfig[course.difficulty]?.className || difficultyConfig.beginner.className)}>
-              {difficultyConfig[course.difficulty]?.label || difficultyConfig.beginner.label}
-            </Badge>
-          </div>
-
-          {/* Title */}
-          <h3 className="font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors leading-snug">
-            {course.title}
-          </h3>
-
-          {/* Instructor */}
-          <p className="text-sm text-muted-foreground mt-auto">
-            {course.instructor?.username || course.instructor?.name || 'Giảng viên EduFlow'}
-          </p>
-
-          {/* Rating & Info */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-            <div className="flex items-center gap-1">
-              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-              <span className="font-medium text-foreground">{(course.averageRating || 0).toFixed(1)}</span>
-              <span>({course.totalReviews || 0})</span>
-            </div>
-            <span className="hidden sm:inline text-border">|</span>
-            <div className="flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              <span>{formatDuration(course.duration || 0)}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Users className="w-3.5 h-3.5" />
-            <span>{(course.totalStudents || 0).toLocaleString('vi-VN')} học viên</span>
-          </div>
-
-          {/* Price */}
-          <div className="flex items-center flex-wrap gap-2 pt-3 border-t border-border/50">
-            <span className="text-lg font-bold text-primary">
-              {course.price === 0 ? 'Miễn phí' : formatPrice(course.price)}
-            </span>
-            {course.originalPrice && course.price > 0 && (
-              <span className="text-sm text-muted-foreground line-through">
-                {formatPrice(course.originalPrice)}
+        <h3 className="line-clamp-2 text-base font-bold leading-relaxed group-hover:text-primary">
+          {course.title}
+        </h3>
+        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          {course.shortDescription ||
+            "Khám phá nội dung và bắt đầu hành trình học của bạn."}
+        </p>
+        <p className="mb-4 mt-4 text-xs text-muted-foreground">
+          {course.instructor?.name ||
+            course.instructor?.username ||
+            "Giảng viên EduFlow"}
+        </p>
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-4">
+          <div>
+            <p className="font-bold text-foreground">
+              {course.price === 0 ? "Miễn phí" : formatPrice(course.price)}
+            </p>
+            {hasReviews && (
+              <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                <Star className="size-3 fill-[oklch(0.77_0.16_75)] text-[oklch(0.5_0.13_65)]" />
+                {course.averageRating.toFixed(1)} · {course.totalReviews} đánh
+                giá
               </span>
             )}
           </div>
-        </CardContent>
-      </Card>
+          <span className="flex size-9 items-center justify-center rounded-full bg-muted text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+            <ArrowUpRight className="size-4" />
+          </span>
+        </div>
+      </div>
     </Link>
   );
 }

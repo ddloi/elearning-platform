@@ -38,6 +38,12 @@ export function LessonFormClient({ courseId, initialData, documentId }: { course
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (formData.videoUrl.trim()) {
+      try {
+        const video = new URL(formData.videoUrl.trim());
+        if (!['http:', 'https:'].includes(video.protocol) || /(^|\.)(youtube\.com|youtu\.be)$/.test(video.hostname)) throw new Error();
+      } catch { setError('Dùng đường dẫn trực tiếp đến tệp video MP4 hoặc WebM. Liên kết trang YouTube chưa được hỗ trợ.'); return; }
+    }
     setIsSubmitting(true);
 
     try {
@@ -66,36 +72,37 @@ export function LessonFormClient({ courseId, initialData, documentId }: { course
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Tên bài học *</label>
-            <Input name="title" value={formData.title} onChange={handleChange} required className="h-10" />
+            <label htmlFor="lesson-title" className="text-sm font-medium mb-1.5 block">Tên bài học *</label>
+            <Input id="lesson-title" name="title" value={formData.title} onChange={handleChange} required className="h-10" />
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Chương (Chapter)</label>
-            <Input name="chapter" value={formData.chapter} onChange={handleChange} placeholder="Ví dụ: Chương 1: Giới thiệu" className="h-10" />
+            <label htmlFor="lesson-chapter" className="text-sm font-medium mb-1.5 block">Chương (Chapter)</label>
+            <Input id="lesson-chapter" name="chapter" value={formData.chapter} onChange={handleChange} placeholder="Ví dụ: Chương 1: Giới thiệu" className="h-10" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Thứ tự bài học *</label>
-              <Input type="number" name="order" value={formData.order} onChange={handleChange} required min={1} className="h-10" />
+              <label htmlFor="lesson-order" className="text-sm font-medium mb-1.5 block">Thứ tự bài học *</label>
+              <Input type="number" id="lesson-order" name="order" value={formData.order} onChange={handleChange} required min={1} className="h-10" />
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1.5 block">Thời lượng (phút)</label>
-              <Input type="number" name="duration" value={formData.duration} onChange={handleChange} min={0} className="h-10" />
+              <label htmlFor="lesson-duration" className="text-sm font-medium mb-1.5 block">Thời lượng (phút)</label>
+              <Input type="number" id="lesson-duration" name="duration" value={formData.duration} onChange={handleChange} min={0} className="h-10" />
             </div>
           </div>
 
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Video URL (Youtube)</label>
-            <Input name="videoUrl" value={formData.videoUrl} onChange={handleChange} placeholder="https://www.youtube.com/watch?v=..." className="h-10" />
+            <label htmlFor="lesson-videoUrl" className="text-sm font-medium mb-1.5 block">Đường dẫn tệp video (không bắt buộc)</label>
+            <Input id="lesson-videoUrl" name="videoUrl" value={formData.videoUrl} onChange={handleChange} type="url" aria-describedby="video-help" placeholder="https://example.com/bai-hoc.mp4" className="h-10" />
           </div>
 
+          <p id="video-help" className="text-sm text-muted-foreground">Dùng liên kết trực tiếp MP4/WebM có thể phát trên trình duyệt. Để trống nếu bài học chỉ có nội dung đọc. Chưa hỗ trợ liên kết trang YouTube.</p>
           <div>
-            <label className="text-sm font-medium mb-1.5 block">Nội dung chi tiết (Mô tả) *</label>
+            <label htmlFor="lesson-content" className="text-sm font-medium mb-1.5 block">Nội dung chi tiết (Mô tả) *</label>
             <textarea
-              name="content"
+              id="lesson-content" name="content"
               value={formData.content}
               onChange={handleChange}
               required
@@ -119,7 +126,7 @@ export function LessonFormClient({ courseId, initialData, documentId }: { course
           </div>
         </div>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-4 border-t border-border">
           <Button type="button" variant="outline" onClick={() => router.back()} className="h-10 px-6 rounded-xl">

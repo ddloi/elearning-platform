@@ -5,7 +5,7 @@ import {
   getMockCourses,
   getMockFeaturedCourses,
   getMockCourseBySlug,
-  MOCK_CATEGORIES,
+  getMockCategories,
 } from '@/data/mock-courses';
 
 const STRAPI_URL = process.env.NEXT_PUBLIC_STRAPI_URL || 'http://localhost:1337';
@@ -24,7 +24,7 @@ function shouldBypassStrapi(): boolean {
 class CoursesApi {
   async getCourses(params: CourseQueryParams): Promise<StrapiResponse<CourseCard[]>> {
     if (shouldBypassStrapi()) {
-      return getMockCourses(params);
+      return { ...getMockCourses(params), data: getMockCourses(params).data.map(c => ({ ...c, isDemo: true })), meta: { ...getMockCourses(params).meta, source: 'demo' } };
     }
 
     try {
@@ -61,18 +61,18 @@ class CoursesApi {
         },
       };
       const res = await strapi.findMany<CourseCard>('courses', strapiParams, { cache: 'no-store' });
-      if (res && res.data && res.data.length > 0) {
-        return res;
+      if (res && res.data) {
+        return { ...res, meta: { ...res.meta, source: 'live' } };
       }
-      return getMockCourses(params);
+      return { ...getMockCourses(params), data: getMockCourses(params).data.map(c => ({ ...c, isDemo: true })), meta: { ...getMockCourses(params).meta, source: 'demo' } };
     } catch {
-      return getMockCourses(params);
+      return { ...getMockCourses(params), data: getMockCourses(params).data.map(c => ({ ...c, isDemo: true })), meta: { ...getMockCourses(params).meta, source: 'demo' } };
     }
   }
 
   async getFeaturedCourses(): Promise<CourseCard[]> {
     if (shouldBypassStrapi()) {
-      return getMockFeaturedCourses();
+      return getMockFeaturedCourses().map(c => ({ ...c, isDemo: true }));
     }
 
     try {
@@ -86,36 +86,36 @@ class CoursesApi {
         },
       };
       const res = await strapi.findMany<CourseCard>('courses', params, { cache: 'no-store' });
-      if (res && res.data && res.data.length > 0) return res.data;
-      return getMockFeaturedCourses();
+      if (res && res.data) return res.data;
+      return getMockFeaturedCourses().map(c => ({ ...c, isDemo: true }));
     } catch {
-      return getMockFeaturedCourses();
+      return getMockFeaturedCourses().map(c => ({ ...c, isDemo: true }));
     }
   }
 
   async getCategories(): Promise<Category[]> {
     if (shouldBypassStrapi()) {
-      return MOCK_CATEGORIES;
+      return getMockCategories();
     }
 
     try {
       const res = await strapi.findMany<Category>('categories', { sort: ['name:asc'] }, { cache: 'no-store' });
-      if (res && res.data && res.data.length > 0) return res.data;
-      return MOCK_CATEGORIES;
+      if (res && res.data) return res.data;
+      return getMockCategories();
     } catch {
-      return MOCK_CATEGORIES;
+      return getMockCategories();
     }
   }
 
   async getCourseBySlug(slug: string): Promise<Course | null> {
     if (shouldBypassStrapi()) {
-      return getMockCourseBySlug(slug);
+      const course = getMockCourseBySlug(slug); return course ? { ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) } as Course : null;
     }
 
     try {
       const params = {
         filters: { slug: { $eq: slug } },
-        publicationState: 'preview',
+        status: 'published',
         populate: {
           category: true,
           instructor: true,
@@ -131,10 +131,10 @@ class CoursesApi {
         },
       };
       const res = await strapi.findMany<Course>('courses', params, { cache: 'no-store' });
-      if (res && res.data && res.data.length > 0) return res.data[0];
-      return getMockCourseBySlug(slug);
+      if (res && res.data) return res.data[0] || null;
+      const course = getMockCourseBySlug(slug); return course ? { ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) } as Course : null;
     } catch {
-      return getMockCourseBySlug(slug);
+      const course = getMockCourseBySlug(slug); return course ? { ...course, isDemo: true, lessons: course.lessons.map(({ id, documentId, title, slug, duration, order, isFree, chapter }) => ({ id, documentId, title, slug, duration, order, isFree, chapter })) } as Course : null;
     }
   }
 }

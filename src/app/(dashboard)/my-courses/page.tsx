@@ -1,283 +1,56 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { BookOpen, Search, Filter, PlayCircle, Clock, CheckCircle2, Award, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
+import { Award, BookOpen, CheckCircle2, Play, RotateCcw, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { EmptyState } from '@/components/shared/empty-state';
-import { useEnrollments } from '@/hooks/use-enrollments';
+import { useEnrollments, type EnrolledCourseWithProgress } from '@/hooks/use-enrollments';
 import { useAuthStore } from '@/stores/auth-store';
 import { enrollmentService } from '@/services/firebase/enrollment.service';
-import { cn, formatDuration, getCourseImage } from '@/lib/utils';
-import type { EnrolledCourseWithProgress } from '@/hooks/use-enrollments';
+import { cn } from '@/lib/utils';
+import { LearningError, LearningSkeleton, lessonHref } from '../dashboard/learning-ui';
 
-function EnrolledCourseCard({ item, onReset }: { item: EnrolledCourseWithProgress; onReset: (courseId: string) => void }) {
-  const { course, progress, progressPercent } = item;
-  const [resetting, setResetting] = useState(false);
+function EnrolledCourseCard({ item, onReset }: { item: EnrolledCourseWithProgress; onReset: (id: string) => Promise<void> }) {
   const [confirmReset, setConfirmReset] = useState(false);
-
-  if (!course) {
-    return (
-      <Card className="p-4 border-border/50 text-muted-foreground text-sm">
-        Không thể tải thông tin khóa học (ID: {item.enrollment.courseId})
-      </Card>
-    );
+  const [resetting, setResetting] = useState(false);
+  const [error, setError] = useState('');
+  if (!item.course) return <div className="rounded-2xl border border-border bg-background p-5 text-sm text-muted-foreground">Chưa tải được nội dung khóa học này. Vui lòng thử lại sau.</div>;
+  const course = item.course;
+  async function reset() {
+    setResetting(true); setError('');
+    try { await onReset(item.enrollment.courseId); setConfirmReset(false); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Chưa thể đặt lại tiến độ. Vui lòng thử lại.'); }
+    finally { setResetting(false); }
   }
-
-  const imageUrl = getCourseImage(course);
-  const firstLesson = course.lessons?.[0];
-  const currentLessonId = progress?.currentLessonId;
-  const matchedLesson = course.lessons?.find(l => l.id.toString() === currentLessonId);
-  const currentLessonSlug = matchedLesson?.slug || firstLesson?.slug;
-  
-  const learnHref = currentLessonSlug
-    ? `/learn/${course.slug}/${currentLessonSlug}`
-    : `/courses/${course.slug}`;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <Card className="overflow-hidden border-border/50 hover:border-primary/30 transition-colors">
-        <div className="flex flex-col sm:flex-row">
-          {/* Thumbnail */}
-          <div className="w-full sm:w-52 h-36 sm:h-auto flex-shrink-0 relative bg-muted">
-            <img
-              src={imageUrl}
-              alt={course.title}
-              className="w-full h-full object-cover"
-            />
-            {/* Progress overlay */}
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/20">
-              <div
-                className="h-full bg-primary transition-all duration-500"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Content */}
-          <div className="flex flex-col flex-1 p-4 gap-3">
-            {/* Category badge */}
-            {course.category && (
-              <Badge
-                variant="outline"
-                className="w-fit text-xs rounded-full px-2 py-0.5"
-                style={{ borderColor: course.category.color, color: course.category.color }}
-              >
-                {course.category.name}
-              </Badge>
-            )}
-
-            <div>
-              <h3 className="font-semibold text-foreground line-clamp-2 leading-snug">
-                {course.title}
-              </h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                {course.instructor?.name || 'Giảng viên EduFlow'}
-              </p>
-            </div>
-
-            {/* Progress bar */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3 text-primary" />
-                  {progress?.completedLessons?.length ?? 0} / {course.lessons?.length ?? 0} bài học
-                </span>
-                <span className="font-semibold text-primary">{progressPercent}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary rounded-full transition-all duration-500"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-between mt-auto pt-1">
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Clock className="w-3 h-3" />
-                <span>{formatDuration(course.duration || 0)}</span>
-              </div>
-
-              <div className="flex gap-2">
-                {progressPercent > 0 && (
-                  confirmReset ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-destructive font-medium">Xác nhận reset?</span>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        className="rounded-lg h-7 text-xs"
-                        disabled={resetting}
-                        onClick={async () => {
-                          setResetting(true);
-                          await onReset(course.slug);
-                          setResetting(false);
-                          setConfirmReset(false);
-                        }}
-                      >
-                        {resetting ? '...' : 'Có'}
-                      </Button>
-                      <Button size="sm" variant="ghost" className="rounded-lg h-7 text-xs" onClick={() => setConfirmReset(false)}>
-                        Không
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="rounded-lg h-8 gap-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      onClick={() => setConfirmReset(true)}
-                      title="Reset tiến độ về 0"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Reset
-                    </Button>
-                  )
-                )}
-                {progressPercent === 100 && (
-                  <Link href={`/certificates/${course.slug}`}>
-                    <Button size="sm" variant="outline" className="rounded-lg h-8 border-success/30 text-success hover:bg-success/10 gap-1.5">
-                      <Award className="w-3.5 h-3.5" />
-                      Chứng chỉ
-                    </Button>
-                  </Link>
-                )}
-                <Link href={learnHref}>
-                  <Button size="sm" className="rounded-lg h-8 gap-1.5 font-medium">
-                    <PlayCircle className="w-3.5 h-3.5" />
-                    {progressPercent === 0 ? 'Bắt đầu học' : progressPercent === 100 ? 'Xem lại' : 'Tiếp tục'}
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </Card>
-    </motion.div>
-  );
+  return <article className="overflow-hidden rounded-2xl border border-border bg-background transition-colors hover:border-primary/30">
+    <div className="flex flex-col sm:flex-row"><div className="flex min-h-28 items-center gap-4 bg-[var(--surface-lilac)] p-5 text-[var(--ink-lilac)] sm:w-40 sm:flex-col sm:justify-center sm:text-center"><BookOpen className="size-9 shrink-0" /><span className="text-xs font-semibold">{course.category?.name ?? 'Khám phá kiến thức'}</span></div>
+      <div className="min-w-0 flex-1 p-5"><div className="flex flex-wrap items-start justify-between gap-2"><h2 className="max-w-2xl text-lg font-bold leading-snug"><Link href={lessonHref(item)} className="hover:text-primary">{course.title}</Link></h2>{item.progressPercent === 100 && <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-mint)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-mint)]"><CheckCircle2 className="size-3.5" />Hoàn thành</span>}</div><p className="mt-1 text-sm text-muted-foreground">{course.instructor?.name ?? 'Giảng viên EduFlow'}</p>
+      <div className="mt-5 flex justify-between gap-3 text-xs text-muted-foreground"><span>{item.completedLessonCount} / {course.lessons?.length ?? 0} bài học</span><span className="font-semibold text-primary">{item.progressPercent}%</span></div><div role="progressbar" aria-label={`Tiến độ ${course.title}`} aria-valuenow={item.progressPercent} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${item.progressPercent}%` }} /></div>
+      <div className="mt-5 flex flex-wrap items-center gap-2"><Link href={lessonHref(item)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Play className="size-4" />{item.progressPercent === 0 ? 'Bắt đầu học' : item.progressPercent === 100 ? 'Ôn lại bài học' : 'Tiếp tục học'}</Link>{item.progressPercent === 100 && <Link href={`/certificates/${course.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted"><Award className="size-4" />Xem chứng chỉ</Link>}{item.progressPercent > 0 && !confirmReset && <button type="button" onClick={() => setConfirmReset(true)} className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted-foreground hover:text-destructive"><RotateCcw className="size-4" />Học lại từ đầu</button>}</div>
+      {confirmReset && <div className="mt-4 rounded-xl bg-muted p-4"><p className="text-sm leading-relaxed">Đặt lại tiến độ về 0? Bạn vẫn giữ quyền truy cập khóa học nhưng danh sách bài đã hoàn thành sẽ được xóa.</p><div className="mt-3 flex flex-wrap gap-2"><Button disabled={resetting} variant="destructive" onClick={reset} className="min-h-11 rounded-xl">{resetting ? 'Đang đặt lại…' : 'Đặt lại tiến độ'}</Button><Button disabled={resetting} variant="outline" onClick={() => setConfirmReset(false)} className="min-h-11 rounded-xl">Giữ tiến độ</Button></div></div>}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      </div></div>
+  </article>;
 }
 
-/**
- * Trang Khóa Học Của Tôi: Danh sách các khóa học học viên đã mua và đang theo học.
- */
 export default function MyCoursesPage() {
   const { data, isLoading, error } = useEnrollments();
   const { user } = useAuthStore();
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<'all' | 'not-started' | 'in-progress' | 'completed'>('all');
-
-  const handleReset = async (courseId: string) => {
-    if (!user?.uid) return;
-    await enrollmentService.resetCourseProgress(user.uid, courseId);
-    // Reload page to fetch fresh progress data
-    window.location.reload();
-  };
-
-  const filtered = data
-    .filter(item => {
-      if (!item.course) return true;
-      return item.course.title.toLowerCase().includes(search.toLowerCase());
-    })
-    .filter(item => {
-      if (tab === 'not-started') return item.progressPercent === 0;
-      if (tab === 'in-progress') return item.progressPercent > 0 && item.progressPercent < 100;
-      if (tab === 'completed') return item.progressPercent >= 100;
-      return true;
-    });
-
-  const notStartedCount = data.filter(i => i.progressPercent === 0).length;
-  const inProgressCount = data.filter(i => i.progressPercent > 0 && i.progressPercent < 100).length;
-  const completedCount = data.filter(i => i.progressPercent >= 100).length;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Khóa học của tôi</h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            {isLoading ? 'Đang tải...' : `${data.length} khóa học đã đăng ký`}
-          </p>
-        </div>
-        
-        <div className="flex w-full sm:w-auto items-center gap-2">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Tìm khóa học..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="pl-9 h-10 bg-background"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex border-b border-border overflow-x-auto">
-        {([
-          { key: 'all', label: `Tất cả (${data.length})` },
-          { key: 'not-started', label: `Chưa học (${notStartedCount})` },
-          { key: 'in-progress', label: `Đang học (${inProgressCount})` },
-          { key: 'completed', label: `Hoàn thành (${completedCount})` },
-        ] as const).map(t => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={cn(
-              'px-4 py-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap',
-              tab === t.key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Content */}
-      {error && (
-        <div className="text-destructive text-sm bg-destructive/10 rounded-xl p-4">{error}</div>
-      )}
-
-      {isLoading ? (
-        <div className="grid gap-4">
-          {[1, 2, 3].map(i => (
-            <Card key={i} className="h-36 animate-pulse bg-muted/50 border-border/50" />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-          <EmptyState
-            icon={BookOpen}
-            title={search ? 'Không tìm thấy khóa học' : 'Bạn chưa đăng ký khóa học nào'}
-            description={
-              search
-                ? 'Thử tìm kiếm với từ khóa khác.'
-                : 'Hãy khám phá danh mục khóa học của chúng tôi để bắt đầu hành trình học tập.'
-            }
-            actionLabel="Khám phá ngay"
-            onAction={() => (window.location.href = '/courses')}
-          />
-        </motion.div>
-      ) : (
-        <div className="grid gap-4">
-          {filtered.map(item => (
-            <EnrolledCourseCard key={item.enrollment.id} item={item} onReset={handleReset} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  const [tab, setTab] = useState('all');
+  const [resetIds, setResetIds] = useState<string[]>([]);
+  const courses = data.map(item => resetIds.includes(item.enrollment.courseId) ? { ...item, progress: null, progressPercent: 0, completedLessonCount: 0 } : item);
+  const counts = { all: courses.length, new: courses.filter(i => i.progressPercent === 0).length, active: courses.filter(i => i.progressPercent > 0 && i.progressPercent < 100).length, done: courses.filter(i => i.progressPercent === 100).length };
+  const filtered = courses.filter(item => !item.course || item.course.title.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))).filter(item => tab === 'all' || (tab === 'new' && item.progressPercent === 0) || (tab === 'active' && item.progressPercent > 0 && item.progressPercent < 100) || (tab === 'done' && item.progressPercent === 100));
+  async function handleReset(id: string) {
+    if (!user?.uid) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    await enrollmentService.resetCourseProgress(user.uid, id);
+    setResetIds(previous => [...previous, id]);
+  }
+  return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Khóa học của tôi</h1><p className="mt-2 text-sm text-muted-foreground">Mỗi bài học là một bước gần hơn tới mục tiêu của bạn.</p></div><Link href="/courses" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:text-primary">Tìm khóa học mới</Link></div>
+    <div className="relative max-w-lg"><Search className="pointer-events-none absolute left-4 top-3.5 size-5 text-muted-foreground" /><Input aria-label="Tìm trong khóa học của tôi" placeholder="Tìm khóa học bạn đã đăng ký…" value={search} onChange={e => setSearch(e.target.value)} className="h-12 rounded-xl bg-background pl-12 pr-12" />{search && <button type="button" onClick={() => setSearch('')} aria-label="Xóa từ khóa" className="absolute right-0 top-0 flex size-12 items-center justify-center text-muted-foreground"><X className="size-4" /></button>}</div>
+    <div aria-label="Lọc theo tiến độ học" className="flex flex-wrap gap-2">{([{ key: 'all', label: 'Tất cả' }, { key: 'new', label: 'Chưa bắt đầu' }, { key: 'active', label: 'Đang học' }, { key: 'done', label: 'Hoàn thành' }] as const).map(item => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => setTab(item.key)} className={cn('min-h-11 rounded-full border px-4 text-sm font-medium transition-colors', tab === item.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:border-primary hover:text-primary')}>{item.label} <span className="ml-1 tabular-nums">{counts[item.key]}</span></button>)}</div>
+    {error ? <LearningError message={error} /> : isLoading ? <LearningSkeleton /> : filtered.length ? <div className="space-y-4">{filtered.map(item => <EnrolledCourseCard key={item.enrollment.id} item={item} onReset={handleReset} />)}</div> : <div className="rounded-3xl border border-dashed border-border bg-background px-6 py-14 text-center"><BookOpen className="mx-auto mb-4 size-9 text-primary" /><h2 className="text-xl font-bold">{data.length ? 'Chưa có khóa học phù hợp' : 'Khóa học đầu tiên đang chờ bạn'}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{data.length ? 'Thử đổi từ khóa hoặc chọn trạng thái khác để tìm khóa học.' : 'Chọn một chủ đề bạn thích. Các khóa đã đăng ký và tiến độ học sẽ được lưu ở đây.'}</p>{data.length ? <Button variant="outline" onClick={() => { setSearch(''); setTab('all'); }} className="mt-5 min-h-11 rounded-xl">Xóa bộ lọc</Button> : <Link href="/courses" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground">Khám phá khóa học</Link>}</div>}
+  </div>;
 }

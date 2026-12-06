@@ -94,6 +94,7 @@ export interface StrapiResponse<T> {
 }
 
 export interface StrapiMeta {
+  source?: 'demo' | 'live';
   pagination?: {
     page: number;
     pageSize: number;

@@ -1,5 +1,3 @@
-import { LearnGuard } from '@/components/auth/learn-guard';
-
 /**
  * Layout Học Tập (Learn): Giao diện phòng học, bọc Video player và danh sách bài giảng bên cạnh.
  */
@@ -8,8 +6,7 @@ export default function LearnLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // No sidebar/header here — lesson pages are full-screen
-  // LearnGuard allows student, instructor (preview) and admin
-  return <LearnGuard>{children}</LearnGuard>;
+  // Lesson server pages enforce access; free previews do not require a login.
+  return <main id="main-content" tabIndex={-1}>{children}</main>;
 }
 

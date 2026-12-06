@@ -36,10 +36,11 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
   };
 
   return (
-    <div className="flex items-center justify-center gap-2 mt-10">
+    <nav aria-label="Phân trang khóa học" className="flex flex-wrap items-center justify-center gap-1.5 mt-10">
       <Button
         variant="outline"
         size="icon"
+        aria-label="Trang trước"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage === 1}
         className="w-10 h-10 rounded-full"
@@ -54,7 +55,9 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
           <Button
             key={page}
             variant={currentPage === page ? "default" : "outline"}
-            className={`w-10 h-10 rounded-full ${currentPage === page ? 'gradient-primary border-0 text-white shadow-md' : ''}`}
+            aria-label={`Trang ${page}`}
+            aria-current={currentPage === page ? 'page' : undefined}
+            className="w-10 h-10 rounded-full"
             onClick={() => onPageChange(page as number)}
           >
             {page}
@@ -65,12 +68,13 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
       <Button
         variant="outline"
         size="icon"
+        aria-label="Trang tiếp theo"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage === totalPages}
         className="w-10 h-10 rounded-full"
       >
         <ChevronRight className="w-4 h-4" />
       </Button>
-    </div>
+    </nav>
   );
 }

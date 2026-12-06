@@ -5,31 +5,19 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Download, FileSpreadsheet, Users, BookOpen, Loader2, CheckCircle } from 'lucide-react';
 import { firestoreService } from '@/services/firebase/firestore.service';
-import { strapi } from '@/lib/strapi';
+import { loadManagedCourses, serializeCSV } from './report-utils';
 
-function downloadCSV(filename: string, rows: Record<string, any>[]) {
-  if (!rows.length) {
-    alert('Không có dữ liệu để xuất.');
-    return;
-  }
-  const headers = Object.keys(rows[0]);
-  const csvContent = [
-    headers.join(','),
-    ...rows.map(row =>
-      headers.map(h => {
-        const val = row[h] ?? '';
-        return typeof val === 'string' && val.includes(',') ? `"${val}"` : val;
-      }).join(',')
-    )
-  ].join('\n');
-
-  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+function downloadCSV(filename: string, rows: Record<string, unknown>[]) {
+  if (!rows.length) throw new Error('Không có dữ liệu để xuất.');
+  const blob = new Blob(['\uFEFF' + serializeCSV(rows)], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**
@@ -38,6 +26,7 @@ function downloadCSV(filename: string, rows: Record<string, any>[]) {
 export default function AdminReportsPage() {
   const [exporting, setExporting] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState('');
 
   const showSuccess = (key: string) => {
     setSuccess(key);
@@ -45,25 +34,13 @@ export default function AdminReportsPage() {
   };
 
   const handleExportRevenue = async () => {
-    setExporting('revenue');
+    setExporting('revenue'); setError(''); setSuccess(null);
     try {
       // Fetch enrollments using collection group
       const enrollments = await firestoreService.getCollectionGroupDocuments<any>('enrollments');
       
-      // Fetch courses from Strapi to map courseId to title and price
-      const coursesRes = await strapi.findMany<any>('courses', { 
-        pagination: { pageSize: 1000 }, 
-        fields: ['slug', 'documentId', 'price', 'title'],
-        publicationState: 'preview' 
-      }, { token: process.env.NEXT_PUBLIC_STRAPI_TOKEN });
-      
-      const courseMap = new Map();
-      if (coursesRes.data) {
-        coursesRes.data.forEach((c: any) => {
-          courseMap.set(c.slug, c);
-          courseMap.set(c.documentId, c);
-        });
-      }
+      const courses = await loadManagedCourses();
+      const courseMap = new Map(courses.flatMap(course => [[course.slug, course], [String(course.documentId || course.id), course]] as const));
 
       const rows = enrollments.map(e => {
         const course = courseMap.get(e.courseId);
@@ -71,23 +48,22 @@ export default function AdminReportsPage() {
         return {
           'Mã Khóa học': e.courseId || '',
           'Tên Khóa học': course?.title || 'Không rõ',
-          'Doanh thu (VNĐ)': course?.price || 0,
+          'Hình thức đăng ký': e.mode === 'demo' ? 'Trải nghiệm' : e.mode === 'free' ? 'Miễn phí' : 'Chưa xác định',
           'Ngày đăng ký': timeVal?.toDate?.()?.toLocaleDateString('vi-VN') || timeVal || '',
           'Trạng thái': e.status || 'active',
         };
       });
-      downloadCSV('bao-cao-doanh-thu.csv', rows);
+      downloadCSV('bao-cao-dang-ky.csv', rows);
       showSuccess('revenue');
     } catch (err) {
-      console.error(err);
-      alert('Xuất báo cáo thất bại. Vui lòng thử lại.');
+      setError(err instanceof Error ? err.message : 'Xuất báo cáo thất bại. Vui lòng thử lại.');
     } finally {
       setExporting(null);
     }
   };
 
   const handleExportUsers = async () => {
-    setExporting('users');
+    setExporting('users'); setError(''); setSuccess(null);
     try {
       const users = await firestoreService.getDocuments<any>('users');
       const rows = users
@@ -102,23 +78,18 @@ export default function AdminReportsPage() {
       downloadCSV('danh-sach-nguoi-dung.csv', rows);
       showSuccess('users');
     } catch (err) {
-      console.error(err);
-      alert('Xuất báo cáo thất bại. Vui lòng thử lại.');
+      setError(err instanceof Error ? err.message : 'Xuất báo cáo thất bại. Vui lòng thử lại.');
     } finally {
       setExporting(null);
     }
   };
 
   const handleExportCourses = async () => {
-    setExporting('courses');
+    setExporting('courses'); setError(''); setSuccess(null);
     try {
-      const res = await strapi.findMany<any>('courses', {
-        pagination: { pageSize: 200 },
-        populate: { instructor: { fields: ['name'] }, category: { fields: ['name'] } },
-        publicationState: 'preview',
-      }, { token: process.env.NEXT_PUBLIC_STRAPI_TOKEN });
+      const courses = await loadManagedCourses();
 
-      const rows = (res.data || []).map(c => ({
+      const rows = courses.map(c => ({
         'Tên khóa học': c.title || '',
         'Giảng viên': c.instructor?.name || '',
         'Danh mục': c.category?.name || '',
@@ -126,13 +97,12 @@ export default function AdminReportsPage() {
         'Giá (VNĐ)': c.price || 0,
         'Học viên': c.totalStudents || 0,
         'Đánh giá TB': c.averageRating || 0,
-        'Trạng thái': c.publishedAt ? 'Đã xuất bản' : 'Chờ duyệt',
+        'Trạng thái': c.isPublished ? 'Đã duyệt' : 'Chờ duyệt',
       }));
       downloadCSV('danh-sach-khoa-hoc.csv', rows);
       showSuccess('courses');
     } catch (err) {
-      console.error(err);
-      alert('Xuất báo cáo thất bại. Vui lòng thử lại.');
+      setError(err instanceof Error ? err.message : 'Xuất báo cáo thất bại. Vui lòng thử lại.');
     } finally {
       setExporting(null);
     }
@@ -141,12 +111,12 @@ export default function AdminReportsPage() {
   const reports = [
     {
       key: 'revenue',
-      title: 'Báo cáo Doanh thu',
-      desc: 'Xuất danh sách tất cả giao dịch đăng ký khóa học, tổng doanh thu và thông tin thanh toán.',
+      title: 'Lượt đăng ký khóa học',
+      desc: 'Xuất khóa học, ngày đăng ký, hình thức và trạng thái ghi danh. Báo cáo này không xác nhận thanh toán.',
       icon: FileSpreadsheet,
       color: 'text-emerald-500',
       action: handleExportRevenue,
-      btnText: 'Xuất Doanh thu (.csv)',
+      btnText: 'Xuất Đăng ký (.csv)',
       btnClass: 'bg-emerald-600 hover:bg-emerald-700 text-white',
     },
     {
@@ -162,7 +132,7 @@ export default function AdminReportsPage() {
     {
       key: 'courses',
       title: 'Báo cáo Khóa học',
-      desc: 'Toàn bộ danh sách khóa học trên hệ thống kèm thông tin giảng viên, doanh thu và số học viên.',
+      desc: 'Toàn bộ danh sách khóa học trên hệ thống kèm thông tin giảng viên, giá niêm yết và số học viên.',
       icon: BookOpen,
       color: 'text-purple-500',
       action: handleExportCourses,
@@ -180,6 +150,8 @@ export default function AdminReportsPage() {
         </div>
       </div>
 
+      {error && <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-sm text-destructive">{error}</p>}
+      {success && <p role="status" className="text-sm text-success">Đã tạo tệp báo cáo. Kiểm tra thư mục tải xuống của bạn.</p>}
       <div className="grid gap-6 md:grid-cols-3">
         {reports.map(r => {
           const Icon = r.icon;
@@ -201,7 +173,7 @@ export default function AdminReportsPage() {
                   disabled={isExporting || !!exporting}
                 >
                   {isExporting ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Đang xuất...</>
+                    <><Loader2 className="w-4 h-4 mr-2 motion-safe:animate-spin" /> Đang xuất...</>
                   ) : isDone ? (
                     <><CheckCircle className="w-4 h-4 mr-2" /> Đã xuất thành công!</>
                   ) : (
@@ -219,7 +191,7 @@ export default function AdminReportsPage() {
         <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
           <li>File CSV được mã hóa UTF-8 BOM, mở trực tiếp bằng Excel không bị lỗi tiếng Việt.</li>
           <li>Dữ liệu được lấy trực tiếp từ hệ thống, phản ánh tình trạng thời điểm xuất.</li>
-          <li>Doanh thu tính theo giá gốc mỗi khóa học tại thời điểm học viên đăng ký.</li>
+          <li>Giá khóa học là giá niêm yết hiện tại; dữ liệu đăng ký không được dùng để suy ra doanh thu.</li>
           <li>Khóa học bao gồm cả khóa đang chờ duyệt để admin theo dõi toàn diện.</li>
         </ul>
       </Card>

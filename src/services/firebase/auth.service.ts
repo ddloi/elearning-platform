@@ -1,3 +1,4 @@
+import { authenticatedApi } from '@/lib/authenticated-api';
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -50,7 +51,8 @@ class AuthService {
         throw new Error('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.');
       }
 
-      if (role === 'student' && !userCredential.user.emailVerified) {
+      if (!userCredential.user.emailVerified) {
+        await sendEmailVerification(userCredential.user);
         await signOut(auth);
         throw new Error('Vui lòng kiểm tra hộp thư email (và mục Spam) để xác minh tài khoản trước khi đăng nhập.');
       }
@@ -80,14 +82,27 @@ class AuthService {
       await updateProfile(userCredential.user, {
         displayName: credentials.displayName
       });
+      try {
+        await updateProfile(userCredential.user, {
+          displayName: credentials.displayName
+        });
+      } catch (e) {
+        console.warn('updateProfile warning:', e);
+      }
       
       await sendEmailVerification(userCredential.user);
+      try {
+        await sendEmailVerification(userCredential.user);
+      } catch (e) {
+        console.warn('sendEmailVerification warning:', e);
+      }
       await signOut(auth);
       
       return userCredential.user;
     } catch (error: any) {
       console.error('Firebase Email Registration Error:', error);
       throw new Error(this.getAuthErrorMessage(error.code));
+      throw new Error(this.getAuthErrorMessage(error.code || error.message));
     }
   }
 
@@ -117,33 +132,7 @@ class AuthService {
     adminEmail: string,
     adminPassword: string
   ): Promise<void> {
-    let newUid: string | null = null;
-    try {
-      // Step 1: Create the new instructor Firebase Auth account
-      const newUserCredential = await createUserWithEmailAndPassword(auth, email, password);
-      newUid = newUserCredential.user.uid;
-
-      await updateProfile(newUserCredential.user, { displayName: fullName });
-
-      // Step 2: Write instructor profile to Firestore
-      await firestoreService.setDocument('users', newUid, {
-        uid: newUid,
-        email,
-        name: fullName,
-        role: 'instructor',
-        status: 'active',
-      });
-
-      // Step 3: Re-sign-in as admin so admin session is restored
-      await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
-    } catch (error: any) {
-      console.error('Create instructor error:', error);
-      // If creation succeeded but something else failed, try to restore admin session
-      if (newUid) {
-        try { await signInWithEmailAndPassword(auth, adminEmail, adminPassword); } catch {}
-      }
-      throw new Error(this.getAuthErrorMessage(error.code) || 'Tạo tài khoản giảng viên thất bại.');
-    }
+    await authenticatedApi('/api/admin/instructors', { email, password, fullName });
   }
 
   /**
@@ -159,6 +148,18 @@ class AuthService {
   }
 
   private getAuthErrorMessage(errorCode: string): string {
+    if (errorCode && errorCode.includes("requests-from-referer")) {
+      return "Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase API Key. Vui lòng truy cập qua http://localhost:3000 hoặc thêm domain vào Google Cloud Console.";
+  private getAuthErrorMessage(errorCode: string = ''): string {
+    const code = String(errorCode);
+    if (code.includes('requests-from-referer') || code.includes('API_KEY_HTTP_REFERRER_BLOCKED') || code.includes('blocked')) {
+      return 'Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase API Key. Vui lòng truy cập chính xác tại http://localhost:3000 (không dùng 127.0.0.1 hay cổng khác).';
+    }
+    if (errorCode === "auth/operation-not-allowed") {
+      return "Phương thức đăng nhập bằng Email/Password chưa được kích hoạt trong Firebase Console.";
+    if (code.includes('auth/operation-not-allowed')) {
+      return 'Phương thức đăng nhập bằng Email/Password chưa được kích hoạt trong Firebase Console.';
+    }
     switch (errorCode) {
       case 'auth/user-not-found':
       case 'auth/wrong-password':
@@ -174,7 +175,30 @@ class AuthService {
         return 'Lỗi kết nối mạng. Vui lòng kiểm tra lại đường truyền.';
       default:
         return 'Đã có lỗi xảy ra. Vui lòng thử lại sau.';
+    if (code.includes('auth/email-already-in-use') || code.includes('EMAIL_EXISTS')) {
+      return 'Email này đã được đăng ký. Vui lòng bấm "Đăng nhập" ở liên kết phía dưới để tiếp tục.';
     }
+    if (
+      code.includes('auth/user-not-found') ||
+      code.includes('auth/wrong-password') ||
+      code.includes('auth/invalid-credential') ||
+      code.includes('INVALID_LOGIN_CREDENTIALS')
+    ) {
+      return 'Email hoặc mật khẩu không chính xác.';
+    }
+    if (code.includes('auth/weak-password')) {
+      return 'Mật khẩu quá yếu. Vui lòng chọn mật khẩu từ 6 ký tự trở lên.';
+    }
+    if (code.includes('auth/invalid-email')) {
+      return 'Địa chỉ email không hợp lệ.';
+    }
+    if (code.includes('auth/network-request-failed')) {
+      return 'Lỗi kết nối mạng. Vui lòng kiểm tra lại đường truyền.';
+    }
+    if (code.includes('auth/too-many-requests')) {
+      return 'Bạn đã thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.';
+    }
+    return 'Đã có lỗi xảy ra. Vui lòng kiểm tra lại kết nối và thử lại sau.';
   }
 }
 

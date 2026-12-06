@@ -1,7 +1,5 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { PlayCircle, FileText, CheckCircle2, Lock } from "lucide-react";
-import { formatDuration } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { PlayCircle, Lock, ChevronDown } from "lucide-react";
 
 interface LessonItem {
   id: number;
@@ -13,111 +11,111 @@ interface LessonItem {
   chapter?: string;
 }
 
-interface CurriculumProps {
+export function Curriculum({
+  lessons = [],
+  courseSlug,
+}: {
   lessons?: LessonItem[];
-}
-
-// Group lessons by chapter
-function groupByChapter(lessons: LessonItem[]) {
-  const groups: Record<string, LessonItem[]> = {};
-  lessons.forEach((lesson) => {
-    const chapter = lesson.chapter || 'Nội dung khóa học';
-    if (!groups[chapter]) groups[chapter] = [];
-    groups[chapter].push(lesson);
-  });
-  return Object.entries(groups).map(([title, lessons]) => ({ title, lessons }));
-}
-
-/**
- * Danh sách nội dung chương trình học (các chương và bài giảng).
- */
-export function Curriculum({ lessons = [] }: CurriculumProps) {
-  const chapters = groupByChapter(lessons);
-
-  if (!lessons || lessons.length === 0) {
-    return (
-      <div className="space-y-6">
-        <h2 className="text-2xl font-bold tracking-tight">Nội dung khóa học</h2>
-        <div className="text-muted-foreground p-6 border rounded-xl bg-muted/20 text-center">
-          Nội dung khóa học đang được cập nhật.
-        </div>
-      </div>
-    );
-  }
-
-  const totalLessons = chapters.reduce((acc, chap) => acc + chap.lessons.length, 0);
-  const totalDuration = chapters.reduce(
-    (acc, chap) => acc + chap.lessons.reduce((sum, l) => sum + (l.duration || 0), 0),
-    0
-  );
-
+  courseSlug?: string;
+}) {
+  const chapters: Record<string, LessonItem[]> = {};
+  [...lessons]
+    .sort((a, b) => a.order - b.order)
+    .forEach((lesson) => {
+      (chapters[lesson.chapter || "Nội dung khóa học"] ||= []).push(lesson);
+    });
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h2 className="text-2xl font-bold tracking-tight">Nội dung khóa học</h2>
-        <div className="text-sm text-muted-foreground flex gap-3">
-          <span>{chapters.length} chương</span>
-          <span>•</span>
-          <span>{totalLessons} bài học</span>
-          <span>•</span>
-          <span>{formatDuration(totalDuration)} tổng thời lượng</span>
-        </div>
+    <div>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-bold tracking-tight">
+          Bạn sẽ học những gì?
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {Object.keys(chapters).length} chương · {lessons.length} bài học
+        </p>
       </div>
-
-      <Accordion multiple className="w-full space-y-4">
-        {chapters.map((chapter, idx) => {
-          const chapterDuration = chapter.lessons.reduce((acc, l) => acc + (l.duration || 0), 0);
-          return (
-            <AccordionItem
-              key={idx}
-              value={`chapter-${idx}`}
-              className="bg-card border rounded-xl overflow-hidden shadow-sm px-2"
+      {lessons.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border p-7 text-center text-muted-foreground">
+          Nội dung đang được giảng viên cập nhật.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {Object.entries(chapters).map(([title, chapter], i) => (
+            <details
+              key={title}
+              open={i === 0}
+              className="group overflow-hidden rounded-xl border border-border"
             >
-              <AccordionTrigger className="hover:no-underline py-4 px-4">
-                <div className="flex flex-1 flex-col sm:flex-row sm:items-center justify-between gap-2 text-left mr-4">
-                  <span className="font-semibold text-lg">{chapter.title}</span>
-                  <span className="text-sm text-muted-foreground font-normal whitespace-nowrap">
-                    {chapter.lessons.length} bài học • {formatDuration(chapterDuration)}
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 bg-muted/40 px-5 py-4 font-semibold [&::-webkit-details-marker]:hidden">
+                <span>
+                  {title}
+                  <span className="ml-3 text-xs font-normal text-muted-foreground">
+                    {chapter.length} bài
                   </span>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pt-0 pb-2 px-4">
-                <ul className="space-y-1">
-                  {chapter.lessons.map((lesson) => (
-                    <li
-                      key={lesson.id}
-                      className="flex items-center justify-between py-3 px-2 rounded-lg hover:bg-muted/50 transition-colors group"
-                    >
-                      <div className="flex items-center gap-3">
-                        {lesson.isFree ? (
-                          <PlayCircle className="w-4 h-4 text-primary" />
-                        ) : (
-                          <Lock className="w-4 h-4 text-muted-foreground" />
-                        )}
-                        <span className={`text-sm ${lesson.isFree ? 'text-primary font-medium cursor-pointer hover:underline underline-offset-2' : 'text-foreground'}`}>
+                </span>
+                <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+              </summary>
+              <ul className="divide-y divide-border px-5">
+                {chapter.map((lesson) => (
+                  <li
+                    key={lesson.id}
+                    className="flex items-center justify-between gap-4 py-4"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      {lesson.isFree ? (
+                      {lesson.isFree && courseSlug ? (
+                        <Link
+                          href={"/learn/" + courseSlug + "/" + lesson.slug}
+                          className="text-primary transition-transform hover:scale-110"
+                          aria-label={`Học thử ${lesson.title}`}
+                        >
+                          <PlayCircle className="size-4 shrink-0" />
+                        </Link>
+                      ) : lesson.isFree ? (
+                        <PlayCircle className="size-4 shrink-0 text-primary" />
+                      ) : (
+                        <Lock className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                      {lesson.isFree && courseSlug ? (
+                        <Link
+                          href={"/learn/" + courseSlug + "/" + lesson.slug}
+                          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                        >
                           {lesson.title}
+                        </Link>
+                      ) : (
+                        <span className="text-sm">{lesson.title}</span>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      {lesson.isFree && (
+                        <span className="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
+                      {lesson.isFree && courseSlug ? (
+                        <Link
+                          href={"/learn/" + courseSlug + "/" + lesson.slug}
+                          className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                        >
+                          Học thử
+                        </Link>
+                      ) : lesson.isFree ? (
+                        <span className="rounded-md bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                          Học thử
                         </span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        {lesson.isFree && (
-                          <Badge className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border-0">
-                            Học thử
-                          </Badge>
-                        )}
-                        {lesson.duration && (
-                          <span className="text-xs text-muted-foreground w-12 text-right">
-                            {Math.floor(lesson.duration)}p
-                          </span>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </AccordionContent>
-            </AccordionItem>
-          );
-        })}
-      </Accordion>
+                      )}
+                      ) : null}
+                      {lesson.duration > 0 && (
+                        <span className="text-xs text-muted-foreground">
+                          {Math.floor(lesson.duration)} phút
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

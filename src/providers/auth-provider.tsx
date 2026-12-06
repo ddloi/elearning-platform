@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onIdTokenChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useAuthStore } from '@/stores/auth-store';
 import { firestoreService } from '@/services/firebase/firestore.service';
@@ -13,8 +13,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let currentAuthUid: string | null = null;
+    let sessionQueue: Promise<unknown> = Promise.resolve();
+    const syncSession = (options: RequestInit) => {
+      const pending = sessionQueue.catch(() => undefined).then(() => fetch('/api/auth/session', options));
+      sessionQueue = pending;
+      return pending;
+    };
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onIdTokenChanged(auth, async (firebaseUser) => {
       currentAuthUid = firebaseUser?.uid || null;
       try {
         setLoading(true);
@@ -44,12 +50,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           
           if (currentAuthUid !== firebaseUser.uid) return;
 
+          // Keep privileged server reads/actions bound to a verified HttpOnly identity.
+          // Ordinary learner reads remain available if server credentials are not configured.
+          const token = await firebaseUser.getIdToken();
+          const session = await syncSession({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+          if (currentAuthUid !== firebaseUser.uid) return;
+          if (session.ok) router.refresh();
+
           // If account is locked, sign out and set user null
           if (status === 'locked') {
             await auth.signOut();
             if (currentAuthUid === firebaseUser.uid) {
                setUser(null);
-               alert('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Admin.');
                router.push('/login?error=locked');
             }
             return;
@@ -67,7 +79,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             emailVerified: firebaseUser.emailVerified,
           });
         } else {
-          setUser(null);
+          await syncSession({ method: 'DELETE' }).catch(() => undefined);
+          if (currentAuthUid === null) setUser(null);
         }
       } catch (error) {
         console.error('Error synchronizing auth state:', error);

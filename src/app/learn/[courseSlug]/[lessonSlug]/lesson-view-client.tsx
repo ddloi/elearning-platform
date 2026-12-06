@@ -4,10 +4,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { PlayCircle, CheckCircle, FileText, HelpCircle, ArrowLeft, ArrowRight, BookOpen, Trophy, Download } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
 import { enrollmentService } from '@/services/firebase/enrollment.service';
-import { firestoreService } from '@/services/firebase/firestore.service';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NotesPanel } from '@/components/learning/notes-panel';
 import { CommentsPanel } from '@/components/learning/comments-panel';
@@ -33,13 +32,14 @@ export function LessonViewClient({
   nextLesson,
   videoUrl,
 }: LessonViewClientProps) {
-  const { user, setUser } = useAuthStore();
+  const { user } = useAuthStore();
   const router = useRouter();
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
   const [isMarking, setIsMarking] = useState(false);
   const [isInitialLoaded, setIsInitialLoaded] = useState(false);
-  const [isVideoCompleted, setIsVideoCompleted] = useState(false);
+  const [videoFinishedLessonId, setVideoFinishedLessonId] = useState<string | null>(null);
   const [savedTime, setSavedTime] = useState(0);
+  const [progressError, setProgressError] = useState<string | null>(null);
   // Trạng thái thông báo khóa học bị xóa
   const [isCourseRemoved, setIsCourseRemoved] = useState(false);
   const [countdown, setCountdown] = useState(5);
@@ -54,8 +54,9 @@ export function LessonViewClient({
     pollingRef.current = setInterval(async () => {
       try {
         const res = await fetch(`/api/course-exists?slug=${course.slug}`);
+        if (!res.ok) return;
         const data = await res.json();
-        if (!data.exists) {
+        if (data.exists === false) {
           setIsCourseRemoved(true);
           if (pollingRef.current) clearInterval(pollingRef.current);
         }
@@ -81,50 +82,52 @@ export function LessonViewClient({
   }, [isCourseRemoved, countdown, router]);
 
   // Check if current user is the instructor of this course
-  const isAuthor = user?.role === 'instructor' && (course.instructor as any)?.name === user?.displayName;
+  // Role only controls preview presentation; the server enforces course ownership.
+  const isAuthor = user?.role === 'instructor' || user?.role === 'admin';
 
   useEffect(() => {
+    let cancelled = false;
     async function loadProgress() {
-      if (user?.uid && course.slug) {
-        const progress = await enrollmentService.getCourseProgress(user.uid, course.slug);
-        if (progress?.completedLessons) setCompletedLessons(progress.completedLessons);
+      setIsInitialLoaded(false);
+      setProgressError(null);
+      try {
+        const progress = user?.uid ? await enrollmentService.getCourseProgress(user.uid, course.slug) : null;
+        if (cancelled) return;
+        setCompletedLessons(progress?.completedLessons || []);
+        setSavedTime(getSavedTime());
+      } catch {
+        if (!cancelled) setProgressError('Chưa tải được tiến độ. Hãy kiểm tra kết nối và tải lại trang.');
+      } finally {
+        if (!cancelled) setIsInitialLoaded(true);
       }
-      // Đọc vị trí xem dở từ localStorage sau khi user đã load
-      setSavedTime(getSavedTime());
-      setIsInitialLoaded(true);
     }
     loadProgress();
-  }, [user, course.slug, getSavedTime]);
+    return () => { cancelled = true; };
+  }, [user?.uid, course.slug, getSavedTime]);
 
-  const currentIndex = sortedLessons.findIndex(l => l.slug === currentLesson.slug);
-  const isCurrentCompleted = completedLessons.includes(currentLesson.id.toString());
+  const isLessonCompleted = (lesson: Lesson) => completedLessons.includes(lesson.slug) || completedLessons.includes(String(lesson.id));
+  const completedCount = sortedLessons.filter(isLessonCompleted).length;
+  const isCurrentCompleted = isLessonCompleted(currentLesson);
   
-  // Set isVideoCompleted if already completed
-  useEffect(() => {
-    if (isCurrentCompleted) {
-      setIsVideoCompleted(true);
-    }
-  }, [isCurrentCompleted]);
+  const isVideoCompleted = isCurrentCompleted || videoFinishedLessonId === lessonId;
 
   const progressPercentage = sortedLessons.length > 0
-    ? Math.round((completedLessons.length / sortedLessons.length) * 100)
+    ? Math.round((completedCount / sortedLessons.length) * 100)
     : 0;
 
   const handleMarkComplete = async () => {
-    if (!user?.uid) return;
+    if (!user?.uid || isMarking) return;
+    setProgressError(null);
     setIsMarking(true);
     try {
       await enrollmentService.markLessonCompleted(user.uid, course.slug, lessonId);
-      if (!completedLessons.includes(lessonId)) {
-        setCompletedLessons(prev => [...prev, lessonId]);
-        await firestoreService.addCredits(user.uid, 1);
-        // Update local state so leaderboard reflects new count immediately
-        setUser({ ...user, completedCourses: (user.completedCourses || 0) + 1 });
+      if (!isCurrentCompleted) {
+        setCompletedLessons(prev => [...prev, currentLesson.slug]);
       }
       // Xóa checkpoint khi bài đã hoàn thành
       clearSavedTime();
     } catch (error) {
-      console.error('Lỗi khi đánh dấu hoàn thành:', error);
+      setProgressError(error instanceof Error ? error.message : 'Chưa lưu được tiến độ. Vui lòng thử lại.');
     } finally {
       setIsMarking(false);
     }
@@ -139,7 +142,7 @@ export function LessonViewClient({
   );
 
   const handleVideoComplete = () => {
-    setIsVideoCompleted(true);
+    setVideoFinishedLessonId(lessonId);
     // Xóa checkpoint khi xem xong video
     clearSavedTime();
     // Only mark as complete if not already completed and not an author
@@ -198,10 +201,11 @@ export function LessonViewClient({
         <div className="h-14 border-b border-border bg-card flex items-center px-4 md:px-6 justify-between shrink-0">
           <Link
             href="/my-courses"
-            className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Về khóa học của tôi"
+            className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="hidden md:inline">Khóa học của tôi</span>
+              <span className="hidden md:inline">Khóa học của tôi</span>
           </Link>
 
           <h1 className="font-semibold text-foreground line-clamp-1 max-w-[50%] text-sm md:text-base">
@@ -219,6 +223,8 @@ export function LessonViewClient({
           </div>
         </div>
 
+        {!user && <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-blue px-5 py-3 text-sm text-ink-blue"><span>Bạn đang xem bài học thử. Đăng nhập để ghi danh và lưu tiến độ.</span><Link href={`/login?redirect=${encodeURIComponent(`/learn/${course.slug}/${currentLesson.slug}`)}`} className="font-semibold underline underline-offset-4">Đăng nhập</Link></div>}
+
         {/* Video player */}
         <div className="w-full bg-black aspect-video relative overflow-hidden">
           {videoUrl ? (
@@ -229,9 +235,9 @@ export function LessonViewClient({
               onComplete={handleVideoComplete}
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground gap-4">
+            <div className="w-full h-full flex flex-col items-center justify-center bg-surface-lilac text-ink-lilac gap-4">
               <BookOpen className="w-14 h-14 opacity-20" />
-              <p className="text-sm">Bài học này không có video</p>
+              <p className="text-sm">Đọc nội dung và thực hành bên dưới</p>
             </div>
           )}
         </div>
@@ -298,34 +304,29 @@ export function LessonViewClient({
                         {file.ext?.replace('.', '').toUpperCase()} • {(file.size || 0).toFixed(2)} KB
                       </p>
                     </div>
-                    <Button variant="ghost" size="icon" className="shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                      <Download className="w-4 h-4" />
-                    </Button>
+                    <Download aria-hidden="true" className="w-4 h-4 shrink-0" />
                   </a>
                 ))}
               </div>
             </div>
           )}
 
+          {progressError && <p role="alert" className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{progressError}</p>}
+
           {/* Bottom navigation */}
           <div className="flex flex-col sm:flex-row items-center justify-between pt-8 border-t border-border gap-4">
             {previousLesson ? (
-              <Link href={`/learn/${course.slug}/${previousLesson.slug}`} className="w-full sm:w-auto">
-                <Button variant="outline" className="w-full sm:w-auto gap-2 h-11 px-5 rounded-lg">
-                  <ArrowLeft className="w-4 h-4" />
-                  Bài trước
-                </Button>
+              <Link href={`/learn/${course.slug}/${previousLesson.slug}`} className={buttonVariants({ variant: 'outline', className: 'w-full sm:w-auto gap-2' })}>
+                <ArrowLeft className="w-4 h-4" />Bài trước
               </Link>
-            ) : (
-              <div />
-            )}
+            ) : <div />}
 
             <div className="flex gap-3 w-full sm:w-auto">
               {/* Only show Hoàn thành button if they want to manually mark it, but we auto-mark it now. We can keep it as a fallback, but disable it if video is not completed */}
               {!isCurrentCompleted && isInitialLoaded && !isAuthor && lessonId && (
                 <Button
                   onClick={handleMarkComplete}
-                  disabled={isMarking || (!isVideoCompleted && !!videoUrl)}
+                  disabled={!user || isMarking || (!isVideoCompleted && !!videoUrl)}
                   variant="outline"
                   className="flex-1 sm:flex-none gap-2 h-11 px-5 rounded-lg border-success/50 text-success hover:bg-success/10 transition-colors"
                 >
@@ -335,43 +336,16 @@ export function LessonViewClient({
               )}
 
               {currentLesson.quiz ? (
-                <Link
-                  href={`/quiz/${(currentLesson.quiz as any).documentId || currentLesson.quiz.id}?courseSlug=${course.slug}`}
-                  className={cn(
-                    "flex-1 sm:flex-none",
-                    (!isVideoCompleted && !!videoUrl && !isCurrentCompleted && !isAuthor) ? "pointer-events-none opacity-50" : ""
-                  )}
-                >
-                  <Button className="w-full gap-2 h-11 px-5 rounded-lg bg-warning text-warning-foreground hover:bg-warning/90 font-semibold">
-                    <HelpCircle className="w-4 h-4" />
-                    Bài kiểm tra
-                  </Button>
+                <Link href={`/quiz/${currentLesson.quiz.documentId || currentLesson.quiz.id}?courseSlug=${course.slug}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2 bg-warning text-warning-foreground hover:bg-warning/90' })}>
+                  <HelpCircle className="w-4 h-4" />Bài kiểm tra
                 </Link>
               ) : nextLesson ? (
-                <Link 
-                  href={`/learn/${course.slug}/${nextLesson.slug}`} 
-                  className={cn(
-                    "flex-1 sm:flex-none",
-                    (!isVideoCompleted && !!videoUrl && !isCurrentCompleted && !isAuthor) ? "pointer-events-none opacity-50" : ""
-                  )}
-                >
-                  <Button className="w-full gap-2 h-11 px-5 rounded-lg font-semibold">
-                    Bài tiếp theo
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
+                <Link href={`/learn/${course.slug}/${nextLesson.slug}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2' })}>
+                  Bài tiếp theo<ArrowRight className="w-4 h-4" />
                 </Link>
               ) : (
-                <Link 
-                  href={`/certificates/${course.slug}`} 
-                  className={cn(
-                    "flex-1 sm:flex-none",
-                    (!isVideoCompleted && !!videoUrl && !isCurrentCompleted && !isAuthor) ? "pointer-events-none opacity-50" : ""
-                  )}
-                >
-                  <Button className="w-full gap-2 h-11 px-5 rounded-lg bg-success text-success-foreground hover:bg-success/90 font-semibold">
-                    <CheckCircle className="w-4 h-4" />
-                    Hoàn thành khóa học
-                  </Button>
+                <Link href={`/certificates/${course.slug}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2 bg-success text-success-foreground hover:bg-success/90' })}>
+                  <CheckCircle className="w-4 h-4" />Xem điều kiện hoàn thành
                 </Link>
               )}
             </div>
@@ -380,7 +354,7 @@ export function LessonViewClient({
       </div>
 
       {/* ── Right: Sidebar ────────────────────────────── */}
-      <div className="w-full lg:w-[320px] xl:w-[360px] flex-shrink-0 bg-card border-l border-border flex flex-col h-[50vh] lg:h-screen lg:sticky lg:top-0 order-first lg:order-last">
+      <div className="w-full lg:w-[320px] xl:w-[360px] flex-shrink-0 bg-card border-t lg:border-t-0 lg:border-l border-border flex flex-col h-[28rem] lg:h-screen lg:sticky lg:top-0">
         <Tabs defaultValue="playlist" className="flex flex-col h-full">
 
           {/* Tab header */}
@@ -402,7 +376,7 @@ export function LessonViewClient({
                 />
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>{completedLessons.length}/{sortedLessons.length} bài đã hoàn thành</span>
+                <span>{completedCount}/{sortedLessons.length} bài đã hoàn thành</span>
                 <span className="text-primary font-medium">{progressPercentage}%</span>
               </div>
             </div>
@@ -411,16 +385,16 @@ export function LessonViewClient({
             <div className="flex-1 overflow-y-auto">
               {sortedLessons.map((lesson, index) => {
                 const isActive = lesson.slug === currentLesson.slug;
-                const isCompleted = completedLessons.includes(lesson.id.toString());
+                const isCompleted = isLessonCompleted(lesson);
                 return (
                   <Link
                     key={lesson.id}
                     href={`/learn/${course.slug}/${lesson.slug}`}
                     className={cn(
-                      'flex items-start gap-3 px-4 py-3.5 border-b border-border/60 transition-colors duration-150 border-l-2',
+                      'flex items-start gap-3 px-4 py-3.5 border-b border-border/60 transition-colors duration-150',
                       isActive
-                        ? 'bg-primary/[0.06] border-l-primary'
-                        : 'hover:bg-muted/40 border-l-transparent'
+                        ? 'bg-surface-blue text-ink-blue'
+                        : 'hover:bg-muted/40'
                     )}
                   >
                     <div className="mt-0.5 shrink-0">
@@ -457,7 +431,7 @@ export function LessonViewClient({
               lessonId={currentLesson.id.toString()} 
               courseId={course.documentId || course.id.toString()}
               courseTitle={course.title}
-              instructorName={(course.instructor as any)?.name}
+              instructorName={course.instructor?.name}
             />
           </TabsContent>
         </Tabs>

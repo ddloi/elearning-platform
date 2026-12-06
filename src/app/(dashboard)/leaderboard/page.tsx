@@ -1,140 +1,29 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Trophy, Medal, Star } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import Link from 'next/link';
+import { Award, Medal, Trophy } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { firestoreService } from '@/services/firebase/firestore.service';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { LearningError, LearningSkeleton } from '../dashboard/learning-ui';
 
-interface LeaderboardUser {
-  id: string;
-  name: string;
-  points: number;
-  photoURL?: string;
-}
+interface LeaderboardUser { id: string; name?: string; displayName?: string; completedCourses?: number; photoURL?: string; avatarUrl?: string; }
 
-/**
- * Trang Bảng Xếp Hạng: Hiển thị xếp hạng học viên dựa trên số tín chỉ/khóa học đã hoàn thành.
- */
 export default function LeaderboardPage() {
   const { user } = useAuthStore();
   const [leaders, setLeaders] = useState<LeaderboardUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
+  const [error, setError] = useState('');
   useEffect(() => {
-    const fetchLeaders = async () => {
-      try {
-        const topUsers = await firestoreService.getLeaderboard(10);
-        setLeaders(topUsers as LeaderboardUser[]);
-      } catch (error) {
-        console.error('Error fetching leaderboard:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchLeaders();
+    let active = true;
+    firestoreService.getLeaderboard(10).then(result => { if (active) setLeaders(result); }).catch(() => { if (active) setError('Không thể tải bảng xếp hạng lúc này.'); }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
   }, []);
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="w-12 h-12 rounded-xl gradient-primary flex items-center justify-center text-white shadow-md">
-          <Trophy className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Bảng xếp hạng</h2>
-          <p className="text-muted-foreground text-sm mt-1">
-            Thi đua cùng hàng nghìn học viên khác.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-3">
-        {/* User Rank Card */}
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="md:col-span-1">
-          <Card className="border-border/50 shadow-sm bg-gradient-to-br from-primary/5 to-accent/5 overflow-hidden relative">
-            <div className="absolute -right-4 -top-4 opacity-10">
-              <Trophy className="w-32 h-32" />
-            </div>
-            <CardHeader>
-              <CardTitle className="text-lg">Thứ hạng của bạn</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-5xl font-bold text-primary mb-2">
-                {leaders.findIndex(l => l.id === user?.uid) !== -1 
-                  ? `#${leaders.findIndex(l => l.id === user?.uid) + 1}` 
-                  : '#--'}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Số tín chỉ hoàn thành: <span className="font-semibold text-foreground">{user?.completedCourses || 0}</span>
-              </p>
-              <div className="mt-6 pt-4 border-t border-border/50 text-sm text-muted-foreground">
-                Cần hoàn thành thêm 1 khóa học để lên hạng.
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Global Leaderboard */}
-        <motion.div 
-          initial={{ opacity: 0, y: 10 }} 
-          animate={{ opacity: 1, y: 0 }} 
-          transition={{ delay: 0.1 }}
-          className="md:col-span-2"
-        >
-          <Card className="border-border/50 shadow-sm h-full">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Medal className="w-5 h-5 text-yellow-500" />
-                Top học viên tuần này
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {isLoading ? (
-                <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
-                  <Trophy className="w-12 h-12 mb-3 opacity-20 animate-pulse" />
-                  <p>Đang tải dữ liệu...</p>
-                </div>
-              ) : leaders.length > 0 ? (
-                <div className="divide-y divide-border/50">
-                  {leaders.map((leader, index) => (
-                    <div 
-                      key={leader.id} 
-                      className={`p-4 flex items-center gap-4 transition-colors ${user?.uid === leader.id ? 'bg-primary/5' : 'hover:bg-muted/10'}`}
-                    >
-                      <div className="w-8 flex justify-center font-bold text-lg text-muted-foreground">
-                        {index === 0 ? <Medal className="text-yellow-500 w-6 h-6" /> : index === 1 ? <Medal className="text-slate-400 w-6 h-6" /> : index === 2 ? <Medal className="text-amber-600 w-6 h-6" /> : `#${index + 1}`}
-                      </div>
-                      <Avatar className="h-10 w-10 border border-border">
-                        <AvatarImage 
-                          src={user?.uid === leader.id && user?.avatarUrl ? user.avatarUrl : (leader.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${leader.name}`)} 
-                          alt={leader.name} 
-                        />
-                        <AvatarFallback>{leader.name.charAt(0)}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1">
-                        <div className="font-semibold text-foreground flex items-center gap-2">
-                          {leader.name} {user?.uid === leader.id && <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full">Bạn</span>}
-                        </div>
-                      </div>
-                      <div className="font-bold flex items-center gap-1.5 text-primary">
-                        {(leader as any).completedCourses || 0} tín chỉ <Star className="w-4 h-4 fill-primary text-primary" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
-                  <Trophy className="w-12 h-12 mb-3 opacity-20" />
-                  <p>Chưa có dữ liệu bảng xếp hạng</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
+  const rank = leaders.findIndex(person => person.id === user?.uid);
+  return <div className="space-y-7"><div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Cùng nhau tiến bộ</h1><p className="mt-2 text-sm text-muted-foreground">Bảng xếp hạng theo tổng số khóa học đã hoàn thành.</p></div>
+    <div className="grid items-start gap-6 lg:grid-cols-[280px_1fr]"><section className="rounded-3xl bg-[var(--surface-lilac)] p-6 text-[var(--ink-lilac)]"><Trophy className="mb-5 size-9" /><h2 className="text-lg font-bold">Hành trình của bạn</h2><p className="mt-4 text-3xl font-bold">{isLoading ? '…' : rank >= 0 ? `#${rank + 1}` : 'Tiếp tục nhé!'}</p><p className="mt-2 text-sm">{isLoading ? 'Đang lấy thứ hạng…' : rank >= 0 ? 'trong danh sách đang hiển thị' : 'Thứ hạng của bạn chưa có trong danh sách này.'}</p><div className="mt-6 border-t border-current/15 pt-4"><p className="flex items-center gap-2 text-sm"><Award className="size-4" />{user?.completedCourses ?? 0} khóa học đã hoàn thành</p><Link href="/my-courses" className="mt-4 inline-flex min-h-10 items-center text-sm font-semibold underline underline-offset-4">Trở lại học tập</Link></div></section>
+      <section aria-label="Danh sách học viên" className="overflow-hidden rounded-2xl border border-border bg-background"><div className="border-b border-border p-5"><h2 className="text-lg font-bold">Bảng thành tích</h2><p className="mt-1 text-xs text-muted-foreground">Số khóa hoàn thành được ghi nhận trên hệ thống, không giới hạn theo tuần.</p></div><div className="p-3 sm:p-5">{error ? <LearningError message={error} /> : isLoading ? <LearningSkeleton /> : leaders.length ? <ol className="divide-y divide-border">{leaders.map((leader, index) => { const name = leader.displayName || leader.name || 'Học viên'; return <li key={leader.id} className={`flex items-center gap-3 rounded-xl px-2 py-4 ${user?.uid === leader.id ? 'bg-primary/5' : ''}`}><span className="w-7 shrink-0 text-center text-sm font-bold text-muted-foreground">{index < 3 ? <Medal className="mx-auto size-6 text-[var(--ink-peach)]" aria-label={`Hạng ${index + 1}`} /> : index + 1}</span><Avatar className="size-10 shrink-0"><AvatarImage src={leader.avatarUrl || leader.photoURL} alt="" /><AvatarFallback className="bg-[var(--surface-blue)] text-[var(--ink-blue)]">{name.charAt(0)}</AvatarFallback></Avatar><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span>{user?.uid === leader.id && <span className="text-xs font-medium text-primary">Bạn</span>}</span><span className="shrink-0 text-right"><span className="block text-lg font-bold tabular-nums">{leader.completedCourses ?? 0}</span><span className="text-xs text-muted-foreground">khóa học</span></span></li>; })}</ol> : <div className="px-4 py-12 text-center"><Trophy className="mx-auto mb-4 size-9 text-primary" /><h3 className="font-semibold">Chưa có thành tích để hiển thị</h3><p className="mt-2 text-sm text-muted-foreground">Hãy hoàn thành khóa học đầu tiên để ghi dấu hành trình của bạn.</p></div>}</div></section>
     </div>
-  );
+  </div>;
 }

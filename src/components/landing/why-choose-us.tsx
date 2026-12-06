@@ -1,77 +1,55 @@
-'use client';
+import Link from "next/link";
+import { ArrowRight, Check, Bookmark, Play } from "lucide-react";
 
-import { motion } from 'framer-motion';
-import { FEATURES } from '@/lib/constants';
-import {
-  Globe,
-  GraduationCap,
-  Award,
-  Users,
-  Code2,
-  TrendingUp,
-} from 'lucide-react';
-
-const iconMap: Record<string, React.ElementType> = {
-  Globe,
-  GraduationCap,
-  Award,
-  Users,
-  Code2,
-  TrendingUp,
-};
-
-/**
- * Khu vực nêu bật các điểm mạnh, lý do nên chọn nền tảng học tập này.
- */
 export function WhyChooseUs() {
   return (
-    <section className="py-24 lg:py-32 bg-muted/30 border-y border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header — left-aligned, more editorial */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.5 }}
-          className="max-w-2xl mb-16"
-        >
-          <span className="text-sm font-medium text-primary tracking-wide uppercase inline-flex items-center gap-2">
-            <span className="w-6 h-px bg-primary" /> Why Choose EduFlow</span>
-          <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-Engineered for Tangible Career Resultsế
+    <section className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-7xl overflow-hidden rounded-3xl bg-[oklch(0.94_0.04_155)] text-[oklch(0.24_0.04_155)] md:grid-cols-2">
+        <div className="p-8 sm:p-12 lg:p-16">
+          <h2 className="max-w-md text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+            Học theo nhịp của bạn.
+            <br />
+            Tiến bộ theo cách của bạn.
           </h2>
-          <p className="mt-4 text-muted-foreground text-lg leading-relaxed">
-            Không chỉ là video bài giảng — đây là môi trường học tập được thiết kế để bạn có thể áp dụng ngay vào công việc.
+          <p className="mt-5 max-w-md leading-relaxed text-[oklch(0.37_0.04_155)]">
+            Không cần biết hết mọi thứ để bắt đầu. Chia nhỏ mục tiêu, tập trung
+            từng bài học và dành chỗ cho việc thực hành.
           </p>
-        </motion.div>
-
-        {/* Features — asymmetric grid for visual interest */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-12">
-          {FEATURES.map((feature, index) => {
-            const Icon = iconMap[feature.icon] || Globe;
-            return (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.45, delay: index * 0.07 }}
-                className="group"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mt-0.5 group-hover:bg-primary group-hover:text-primary-foreground transition-colors duration-200">
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-foreground text-base">{feature.title}</h3>
-                    <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-                      {feature.description}
-                    </p>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
+          <Link
+            href="/register"
+            className="mt-7 inline-flex min-h-12 items-center gap-3 rounded-xl bg-[oklch(0.29_0.05_155)] px-6 font-semibold text-white hover:bg-[oklch(0.24_0.05_155)]"
+          >
+            Tạo không gian học của bạn <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        <div className="flex flex-col justify-center gap-7 border-t border-[oklch(0.82_0.04_155)] p-8 sm:p-12 md:border-l md:border-t-0 lg:p-16">
+          {[
+            {
+              icon: Play,
+              title: "Bắt đầu với bài học phù hợp",
+              text: "Xem nội dung và cấp độ khóa học trước khi ghi danh.",
+            },
+            {
+              icon: Bookmark,
+              title: "Ghi lại điều đáng nhớ",
+              text: "Lưu ghi chú ngay trong không gian học để dễ xem lại.",
+            },
+            {
+              icon: Check,
+              title: "Nhìn thấy hành trình của mình",
+              text: "Theo dõi bài đã hoàn thành và tiếp tục khi bạn sẵn sàng.",
+            },
+          ].map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex gap-4">
+              <Icon className="mt-1 size-6 shrink-0" />
+              <div>
+                <h3 className="font-bold">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[oklch(0.37_0.04_155)]">
+                  {text}
+                </p>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

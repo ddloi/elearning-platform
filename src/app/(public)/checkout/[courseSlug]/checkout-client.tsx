@@ -13,9 +13,10 @@ import { getCourseImage } from '@/lib/utils';
 
 interface CheckoutClientProps {
   course: Course;
+  demoEnabled?: boolean;
 }
 
-export function CheckoutClient({ course }: CheckoutClientProps) {
+export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientProps) {
   const router = useRouter();
   const { user } = useAuthStore();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -32,7 +33,6 @@ export function CheckoutClient({ course }: CheckoutClientProps) {
     setIsProcessing(true);
     setError(null);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
       await enrollmentService.enrollUser(user.uid, course.slug);
       if (course.lessons && course.lessons.length > 0) {
         router.push(`/learn/${course.slug}/${course.lessons[0].slug}`);
@@ -41,6 +41,7 @@ export function CheckoutClient({ course }: CheckoutClientProps) {
       }
     } catch (err: any) {
       setError(err?.message || 'Có lỗi xảy ra khi thanh toán. Vui lòng thử lại!');
+      setError(err?.message || 'Có lỗi xảy ra khi ghi danh. Vui lòng thử lại!');
       setIsProcessing(false);
     }
   };
@@ -62,13 +63,30 @@ export function CheckoutClient({ course }: CheckoutClientProps) {
             <div className="border border-border rounded-xl p-5">
               <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider mb-4">
                 Phương thức thanh toán
+                Phương thức ghi danh
               </h2>
               <div className="flex items-start gap-3 p-4 border-2 border-primary/50 bg-primary/[0.03] rounded-lg">
                 <div className="w-4 h-4 rounded-full border-[3px] border-primary bg-background mt-0.5 flex-shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold text-foreground">Thanh toán giả lập (Demo)</p>
+                  <p className="text-sm font-semibold text-foreground">{course.isDemo ? 'Khóa học mẫu' : course.price === 0 ? 'Ghi danh miễn phí' : demoEnabled ? 'Ghi danh thử nghiệm' : 'Thanh toán chưa được mở'}</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    {course.isDemo
+                      ? 'Khóa học trải nghiệm'
+                      : course.price === 0
+                      ? 'Ghi danh miễn phí'
+                      : demoEnabled
+                      ? 'Ghi danh thử nghiệm'
+                      : 'Thanh toán trực tiếp'}
+                  </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Không trừ tiền thật. Đăng ký thành công ngay lập tức.
+                    {course.isDemo ? 'Nội dung này dùng để khám phá giao diện. Chưa thể ghi danh vào khóa học mẫu.' : course.price === 0 ? 'Không thu phí. Khóa học sẽ được thêm vào tài khoản sau khi xác nhận.' : demoEnabled ? 'Chế độ thử nghiệm, không thu tiền thật.' : 'Liên hệ hỗ trợ để được tư vấn ghi danh. Không có khoản tiền nào được thu trên trang này.'}
+                    {course.isDemo
+                      ? 'Khóa học đang dùng dữ liệu mẫu. Bạn có thể ghi danh để trải nghiệm trọn vẹn toàn bộ tính năng học tập và theo dõi tiến độ vào tài khoản.'
+                      : course.price === 0
+                      ? 'Không thu phí. Khóa học sẽ được thêm vào tài khoản sau khi xác nhận.'
+                      : demoEnabled
+                      ? 'Chế độ thử nghiệm, không thu tiền thật.'
+                      : 'Liên hệ hỗ trợ để được tư vấn ghi danh.'}
                   </p>
                 </div>
               </div>
@@ -128,17 +146,20 @@ export function CheckoutClient({ course }: CheckoutClientProps) {
                 <div className="flex justify-between font-medium text-foreground">
                   <span>Giá bán</span>
                   <span>{formatPrice(course.price)}</span>
+                  <span>{course.isDemo ? 'Trải nghiệm' : formatPrice(course.price)}</span>
                 </div>
               </div>
 
               <div className="flex justify-between items-baseline pt-4 border-t border-border mb-5">
                 <span className="text-sm font-semibold text-foreground">Tổng cộng</span>
                 <span className="text-xl font-bold text-foreground">{formatPrice(course.price)}</span>
+                <span className="text-xl font-bold text-foreground">{course.isDemo ? '0 ₫ (Mẫu)' : formatPrice(course.price)}</span>
               </div>
 
               <Button
                 className="w-full h-11 font-semibold rounded-lg"
                 onClick={handleCheckout}
+                disabled={isProcessing || !user || course.isDemo || (course.price > 0 && !demoEnabled)}
                 disabled={isProcessing || !user}
               >
                 {isProcessing ? (
@@ -147,8 +168,15 @@ export function CheckoutClient({ course }: CheckoutClientProps) {
                     Đang xử lý...
                   </>
                 ) : !user ? (
-                  'Đăng nhập để thanh toán'
+                  'Đăng nhập để ghi danh'
+                ) : course.isDemo ? (
+                  'Ghi danh trải nghiệm & Vào học'
+                ) : course.price === 0 ? (
+                  'Xác nhận ghi danh miễn phí'
+                ) : demoEnabled ? (
+                  'Xác nhận ghi danh thử nghiệm'
                 ) : (
+                  course.isDemo ? 'Khóa học mẫu — chưa mở ghi danh' : course.price > 0 && !demoEnabled ? 'Chưa mở thanh toán' : 'Xác nhận & Vào học'
                   'Xác nhận & Vào học'
                 )}
               </Button>
@@ -161,7 +189,8 @@ export function CheckoutClient({ course }: CheckoutClientProps) {
 
               <div className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
                 <ShieldCheck className="w-3.5 h-3.5 text-success" />
-                Thanh toán an toàn với mã hóa SSL
+                Thông tin ghi danh được xác nhận trên máy chủ
+                Thông tin ghi danh được bảo đảm an toàn
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { PasswordInput } from '@/app/(public)/login/auth-frame';
 import { useAuthStore } from '@/stores/auth-store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,7 +11,6 @@ import { firestoreService } from '@/services/firebase/firestore.service';
 import { auth } from '@/lib/firebase';
 import { updateProfile, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
 import { useEnrollments } from '@/hooks/use-enrollments';
-import { formatPrice } from '@/lib/utils';
 import { History, User as UserIcon, ReceiptText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
@@ -32,6 +31,9 @@ export function ProfileClient() {
     phone: '',
     bio: '',
   });
+  const [savedData, setSavedData] = useState(formData);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState(false);
   const [pwdData, setPwdData] = useState({
     currentPassword: '',
     newPassword: '',
@@ -39,22 +41,20 @@ export function ProfileClient() {
   });
   
   const [activeTab, setActiveTab] = useState<'profile' | 'transactions'>('profile');
-  const { data: enrollments, isLoading: isEnrollmentsLoading } = useEnrollments();
+  const { data: enrollments, isLoading: isEnrollmentsLoading, error: enrollmentsError } = useEnrollments();
 
-  // Load phone/bio from Firestore on mount
   useEffect(() => {
     if (!user?.uid) return;
-    firestoreService.getDocument('users', user.uid).then((data: any) => {
-      if (data) {
-        setFormData(prev => ({
-          ...prev,
-          phone: data.phone || '',
-          bio: data.bio || '',
-          name: data.name || prev.name,
-        }));
-      }
-    });
-  }, [user?.uid]);
+    let active = true;
+    firestoreService.getDocument<{ name?: string; phone?: string; bio?: string }>('users', user.uid).then(data => {
+      if (!active) return;
+      const loaded = { name: data?.name || user.displayName || '', phone: data?.phone || '', bio: data?.bio || '' };
+      setFormData(loaded);
+      setSavedData(loaded);
+    }).catch(() => { if (active) { setProfileLoadError(true); setError('Chưa tải được hồ sơ. Vui lòng tải lại trang trước khi chỉnh sửa.'); } })
+      .finally(() => { if (active) setProfileLoading(false); });
+    return () => { active = false; };
+  }, [user?.uid, user?.displayName]);
 
   const handleUpdateAvatar = (url: string) => {
     if (user) setUser({ ...user, avatarUrl: url });
@@ -63,20 +63,22 @@ export function ProfileClient() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !auth.currentUser) return;
+    if (!formData.name.trim()) { setError('Vui lòng nhập họ và tên.'); return; }
     setIsLoading(true);
     setError('');
     setSuccess('');
     try {
-      await updateProfile(auth.currentUser, { displayName: formData.name });
+      await updateProfile(auth.currentUser, { displayName: formData.name.trim() });
       await firestoreService.updateDocument('users', user.uid, {
-        name: formData.name,
+        name: formData.name.trim(),
         phone: formData.phone,
         bio: formData.bio,
       });
-      setUser({ ...user, displayName: formData.name });
+      setUser({ ...user, displayName: formData.name.trim() });
+      setSavedData({ ...formData, name: formData.name.trim() });
       setSuccess('Cập nhật hồ sơ thành công!');
-    } catch (err: any) {
-      setError(err.message || 'Có lỗi xảy ra, vui lòng thử lại.');
+    } catch {
+      setError('Chưa lưu được hồ sơ. Vui lòng thử lại.');
     } finally {
       setIsLoading(false);
     }
@@ -104,11 +106,11 @@ export function ProfileClient() {
       await updatePassword(auth.currentUser, pwdData.newPassword);
       setPwdSuccess('Đổi mật khẩu thành công!');
       setPwdData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (err: any) {
-      if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'code' in err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')) {
         setPwdError('Mật khẩu hiện tại không đúng.');
       } else {
-        setPwdError(err.message || 'Đổi mật khẩu thất bại. Hãy thử lại.');
+        setPwdError('Chưa đổi được mật khẩu. Hãy đăng nhập lại rồi thử lại.');
       }
     } finally {
       setIsPwdLoading(false);
@@ -118,15 +120,15 @@ export function ProfileClient() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Hồ sơ cá nhân</h2>
+        <h1 className="text-3xl font-bold tracking-tight">Góc của bạn</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Quản lý thông tin tài khoản và lịch sử giao dịch.
+          Một chút về bạn, hành trình học và cài đặt tài khoản.
         </p>
       </div>
 
       <div className="flex border-b border-border overflow-x-auto">
         <button
-          onClick={() => setActiveTab('profile')}
+          aria-pressed={activeTab === 'profile'} onClick={() => setActiveTab('profile')}
           className={cn(
             'flex items-center gap-2 px-4 py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap',
             activeTab === 'profile'
@@ -138,7 +140,7 @@ export function ProfileClient() {
           Hồ sơ cá nhân
         </button>
         <button
-          onClick={() => setActiveTab('transactions')}
+          aria-pressed={activeTab === 'transactions'} onClick={() => setActiveTab('transactions')}
           className={cn(
             'flex items-center gap-2 px-4 py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap',
             activeTab === 'transactions'
@@ -147,15 +149,15 @@ export function ProfileClient() {
           )}
         >
           <History className="w-4 h-4" />
-          Lịch sử giao dịch
+          Lịch sử đăng ký
         </button>
       </div>
 
-      {error && <div className="text-sm text-destructive bg-destructive/10 px-4 py-3 rounded-xl border border-destructive/20">{error}</div>}
-      {success && <div className="text-sm text-success bg-success/10 px-4 py-3 rounded-xl border border-success/20">{success}</div>}
+      {error && <div role="alert" className="text-sm text-destructive bg-destructive/10 px-4 py-3 rounded-xl border border-destructive/20">{error}</div>}
+      {success && <div role="status" className="text-sm text-success bg-success/10 px-4 py-3 rounded-xl border border-success/20">{success}</div>}
 
       {activeTab === 'profile' ? (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <div className="space-y-6">
         <Card className="border-border/50 shadow-sm">
           <CardHeader>
             <CardTitle>Ảnh đại diện</CardTitle>
@@ -175,7 +177,8 @@ export function ProfileClient() {
           </CardContent>
         </Card>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        {profileLoadError && <Button variant="outline" onClick={() => window.location.reload()}>Tải lại hồ sơ</Button>}
+        <form onSubmit={handleSubmit} className="space-y-6"><fieldset disabled={profileLoading || profileLoadError || isLoading} className="space-y-6">
           <Card className="border-border/50 shadow-sm">
             <CardHeader>
               <CardTitle>Thông tin cá nhân</CardTitle>
@@ -184,32 +187,32 @@ export function ProfileClient() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Họ và tên</label>
+                  <label htmlFor="profile-name" className="text-sm font-medium">Họ và tên</label>
                   <Input
-                    value={formData.name}
+                    id="profile-name" autoComplete="name" required maxLength={100} value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
                     placeholder="Nguyễn Văn A"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Email</label>
-                  <Input value={user?.email || ''} disabled className="bg-muted" />
-                  <p className="text-[10px] text-muted-foreground">Email không thể thay đổi.</p>
+                  <label htmlFor="profile-email" className="text-sm font-medium">Email</label>
+                  <Input id="profile-email" value={user?.email || ''} disabled className="bg-muted" />
+                  <p className="text-xs text-muted-foreground">Email không thể thay đổi.</p>
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Số điện thoại</label>
+                <label htmlFor="profile-phone" className="text-sm font-medium">Số điện thoại</label>
                 <Input
-                  value={formData.phone}
+                  id="profile-phone" type="tel" autoComplete="tel" maxLength={30} value={formData.phone}
                   onChange={(e) => setFormData({...formData, phone: e.target.value})}
                   placeholder="09xx xxx xxx"
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Giới thiệu ngắn (Bio)</label>
+                <label htmlFor="profile-bio" className="text-sm font-medium">Giới thiệu ngắn (Bio)</label>
                 <textarea
                   className="w-full flex min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={formData.bio}
+                  id="profile-bio" maxLength={500} value={formData.bio}
                   onChange={(e) => setFormData({...formData, bio: e.target.value})}
                   placeholder="Giới thiệu một chút về bản thân bạn..."
                 />
@@ -218,28 +221,28 @@ export function ProfileClient() {
           </Card>
 
           <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={() => setFormData({ name: user?.displayName || '', phone: '', bio: '' })}>Hủy thay đổi</Button>
-            <Button type="submit" disabled={isLoading} className="gradient-primary text-white border-0 shadow-md">
-              {isLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
+            <Button type="button" variant="outline" onClick={() => setFormData(savedData)}>Hủy thay đổi</Button>
+            <Button type="submit" disabled={isLoading} >
+              {profileLoading ? 'Đang tải hồ sơ…' : isLoading ? 'Đang lưu…' : 'Lưu thay đổi'}
             </Button>
           </div>
-        </form>
+        </fieldset></form>
 
         {/* Password Change Section */}
-        <form onSubmit={handleChangePassword}>
+        {auth.currentUser?.providerData.some(provider => provider.providerId === 'password') ? <form onSubmit={handleChangePassword}>
           <Card className="border-border/50 shadow-sm">
             <CardHeader>
               <CardTitle>Đổi mật khẩu</CardTitle>
               <CardDescription>Để bảo mật, hãy sử dụng mật khẩu mạnh có ít nhất 6 ký tự.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {pwdError && <div className="text-sm text-destructive bg-destructive/10 px-4 py-2 rounded-lg border border-destructive/20">{pwdError}</div>}
-              {pwdSuccess && <div className="text-sm text-success bg-success/10 px-4 py-2 rounded-lg border border-success/20">{pwdSuccess}</div>}
+              {pwdError && <div role="alert" className="text-sm text-destructive bg-destructive/10 px-4 py-2 rounded-lg border border-destructive/20">{pwdError}</div>}
+              {pwdSuccess && <div role="status" className="text-sm text-success bg-success/10 px-4 py-2 rounded-lg border border-success/20">{pwdSuccess}</div>}
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">Mật khẩu hiện tại</label>
-                <Input
-                  type="password"
+                <label htmlFor="current-password" className="text-sm font-medium">Mật khẩu hiện tại</label>
+                <PasswordInput
+                  id="current-password" autoComplete="current-password"
                   value={pwdData.currentPassword}
                   onChange={(e) => setPwdData({...pwdData, currentPassword: e.target.value})}
                   placeholder="••••••••"
@@ -248,9 +251,9 @@ export function ProfileClient() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Mật khẩu mới</label>
-                  <Input
-                    type="password"
+                  <label htmlFor="new-password" className="text-sm font-medium">Mật khẩu mới</label>
+                  <PasswordInput
+                    id="new-password" autoComplete="new-password"
                     value={pwdData.newPassword}
                     onChange={(e) => setPwdData({...pwdData, newPassword: e.target.value})}
                     placeholder="••••••••"
@@ -258,9 +261,9 @@ export function ProfileClient() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Xác nhận mật khẩu mới</label>
-                  <Input
-                    type="password"
+                  <label htmlFor="confirm-password" className="text-sm font-medium">Xác nhận mật khẩu mới</label>
+                  <PasswordInput
+                    id="confirm-password" autoComplete="new-password"
                     value={pwdData.confirmPassword}
                     onChange={(e) => setPwdData({...pwdData, confirmPassword: e.target.value})}
                     placeholder="••••••••"
@@ -275,27 +278,27 @@ export function ProfileClient() {
               </div>
             </CardContent>
           </Card>
-        </form>
-      </motion.div>
+        </form> : <p className="rounded-2xl bg-[var(--surface-lilac)] p-5 text-sm text-[var(--ink-lilac)]">Bạn đăng nhập qua nhà cung cấp bên ngoài. Hãy quản lý mật khẩu trong tài khoản của nhà cung cấp đó.</p>}
+      </div>
       ) : (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <div className="space-y-6">
           <Card className="border-border/50 shadow-sm overflow-hidden">
             <CardHeader className="bg-muted/30 border-b border-border">
               <CardTitle className="text-lg flex items-center gap-2">
                 <ReceiptText className="w-5 h-5 text-primary" />
                 Lịch sử đăng ký khóa học
               </CardTitle>
-              <CardDescription>Danh sách các khóa học bạn đã thanh toán và tham gia.</CardDescription>
+              <CardDescription>Các khóa học đã đăng ký trong tài khoản của bạn.</CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              {isEnrollmentsLoading ? (
+              {enrollmentsError ? <p role="alert" className="p-6 text-destructive">Chưa tải được lịch sử đăng ký. Vui lòng tải lại trang.</p> : isEnrollmentsLoading ? (
                 <div className="p-8 flex justify-center items-center">
-                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full motion-safe:animate-spin" />
                 </div>
               ) : enrollments.length === 0 ? (
                 <div className="p-12 flex flex-col items-center text-center text-muted-foreground gap-3">
                   <ReceiptText className="w-12 h-12 opacity-20" />
-                  <p>Bạn chưa có giao dịch nào.</p>
+                  <p>Bạn chưa đăng ký khóa học nào.</p>
                   <Link href="/courses">
                     <Button variant="outline" size="sm" className="mt-2 rounded-xl">Khám phá khóa học</Button>
                   </Link>
@@ -308,18 +311,18 @@ export function ProfileClient() {
                         <th className="px-6 py-4 font-medium">Khóa học</th>
                         <th className="px-6 py-4 font-medium">Ngày đăng ký</th>
                         <th className="px-6 py-4 font-medium">Trạng thái</th>
-                        <th className="px-6 py-4 font-medium text-right">Số tiền</th>
+                        
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {enrollments.sort((a, b) => {
+                      {[...enrollments].sort((a, b) => {
                         const dateA = a.enrollment.enrolledAt?.toDate?.() || new Date(a.enrollment.enrolledAt || 0);
                         const dateB = b.enrollment.enrolledAt?.toDate?.() || new Date(b.enrollment.enrolledAt || 0);
                         return dateB.getTime() - dateA.getTime();
-                      }).map((item, index) => {
+                      }).map((item) => {
                         const date = item.enrollment.enrolledAt?.toDate?.() || new Date(item.enrollment.enrolledAt || 0);
                         return (
-                          <tr key={index} className="hover:bg-muted/10 transition-colors">
+                          <tr key={item.enrollment.courseId} className="hover:bg-muted/10 transition-colors">
                             <td className="px-6 py-4 font-medium text-foreground">
                               {item.course?.title || `Khóa học chưa xác định (${item.enrollment.courseId})`}
                             </td>
@@ -328,12 +331,10 @@ export function ProfileClient() {
                             </td>
                             <td className="px-6 py-4">
                               <span className="px-2.5 py-1 bg-success/10 text-success text-xs rounded-full font-medium">
-                                Thành công
+                                Đã đăng ký
                               </span>
                             </td>
-                            <td className="px-6 py-4 text-right font-semibold text-foreground">
-                              {item.course ? formatPrice(item.course.price) : '---'}
-                            </td>
+
                           </tr>
                         );
                       })}
@@ -343,7 +344,7 @@ export function ProfileClient() {
               )}
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
       )}
     </div>
   );

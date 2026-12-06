@@ -17,5 +17,5 @@ export default async function CheckoutPage(props: { params: Promise<{ courseSlug
     notFound();
   }
 
-  return <CheckoutClient course={course} />;
+  return <CheckoutClient course={course} demoEnabled={process.env.ENABLE_DEMO_ENROLLMENT === 'true' && process.env.NODE_ENV !== 'production'} />;
 }

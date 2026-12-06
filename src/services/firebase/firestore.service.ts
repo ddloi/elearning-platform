@@ -1,3 +1,4 @@
+import { authenticatedApi } from '@/lib/authenticated-api';
 import { db } from '@/lib/firebase';
 import { 
   collection, 
@@ -17,7 +18,7 @@ import {
   increment
 } from 'firebase/firestore';
 
-const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || 'admin@elearning.com';
+
 
 class FirestoreService {
   /**
@@ -114,7 +115,7 @@ class FirestoreService {
 
   /**
    * Get or create a user profile in Firestore.
-   * - If the user's email matches ADMIN_EMAIL, they always get role='admin'.
+   * Roles are provisioned by trusted administrators, never inferred from email.
    * - Otherwise, if no profile exists yet, create one with role='student'.
    * - Returns the resolved role.
    */
@@ -125,25 +126,6 @@ class FirestoreService {
     try {
       const docRef = doc(db, 'users', uid);
       const docSnap = await getDoc(docRef);
-
-      // ✅ Fixed admin: email match = always admin, regardless of Firestore write success
-      if (email === ADMIN_EMAIL) {
-        // Best-effort write — if it fails (e.g. no Firestore rules), we still return admin
-        try {
-          await setDoc(docRef, {
-            uid,
-            email,
-            name: displayName || 'Admin',
-            role: 'admin',
-            status: 'active',
-            photoURL: photoURL || null,
-            updatedAt: serverTimestamp(),
-          }, { merge: true });
-        } catch (writeErr) {
-          console.warn('Could not write admin profile to Firestore (check rules), but admin role is still granted by email match:', writeErr);
-        }
-        return { role: 'admin', status: 'active' };
-      }
 
       if (docSnap.exists()) {
         const data = docSnap.data();
@@ -177,8 +159,7 @@ class FirestoreService {
       return { role: 'student', status: 'active' };
     } catch (error) {
       console.error('Error in getOrCreateUserProfile:', error);
-      // Fallback: treat as student to avoid breaking the app
-      return { role: 'student', status: 'active' };
+      throw new Error('Không thể tải hồ sơ tài khoản. Vui lòng thử lại.');
     }
   }
 
@@ -186,34 +167,16 @@ class FirestoreService {
    * Add credits (tín chỉ) to a user's profile
    */
   async addCredits(uid: string, credits: number): Promise<void> {
-    try {
-      const docRef = doc(db, 'users', uid);
-      await updateDoc(docRef, {
-        completedCourses: increment(credits),
-        updatedAt: serverTimestamp()
-      });
-    } catch (error) {
-      console.error('Error adding credits to user:', error);
-    }
+    // Completion credit is awarded exactly once by the server learning transaction.
+    void uid; void credits;
   }
 
   /**
    * Get top users for leaderboard
    */
   async getLeaderboard(limitCount = 100): Promise<any[]> {
-    try {
-      const q = query(
-        collection(db, 'users'),
-        orderBy('completedCourses', 'desc'),
-        limit(limitCount)
-      );
-      const querySnapshot = await getDocs(q);
-      const users = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      return users.filter((u: any) => u.role !== 'admin' && u.role !== 'instructor');
-    } catch (error) {
-      console.error('Error getting leaderboard:', error);
-      return [];
-    }
+    const result = await authenticatedApi<{ users: any[] }>('/api/leaderboard', {});
+    return result.users.slice(0, limitCount);
   }
 }
 

@@ -41,7 +41,7 @@ export function CourseGrid({ courses, isLoading, skeletonCount = 8 }: CourseGrid
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h3 className="text-xl font-semibold mb-2">Không tìm thấy khóa học nào</h3>
+        <h3 className="text-xl font-semibold mb-2">Chưa tìm thấy khóa học phù hợp</h3>
         <p className="text-muted-foreground max-w-md">
           Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để tìm thấy khóa học bạn mong muốn.
         </p>

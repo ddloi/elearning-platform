@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, BookOpen, DollarSign, Activity, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Users, BookOpen, Clock, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { firestoreService } from '@/services/firebase/firestore.service';
-import { strapi } from '@/lib/strapi';
+import { loadManagedCourses } from './reports/report-utils';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as PieTooltip, Legend, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as LineTooltip } from 'recharts';
 import { LoadingSkeleton } from '@/components/shared/loading-skeleton';
 
@@ -18,10 +18,11 @@ const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#ffc658'
 export default function AdminDashboardOverview() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [stats, setStats] = useState({
     users: 0,
     courses: 0,
-    revenue: 0,
+    enrollments: 0,
     drafts: 0
   });
   
@@ -40,62 +41,23 @@ export default function AdminDashboardOverview() {
         const enrollments = await firestoreService.getCollectionGroupDocuments<any>('enrollments');
 
         
-        // 3. Fetch Courses & Categories from Strapi (with preview to include drafts)
-        const token = process.env.NEXT_PUBLIC_STRAPI_TOKEN;
-        const [coursesRes, categoriesRes, pendingRes] = await Promise.all([
-          strapi.findMany<any>('courses', { 
-            pagination: { pageSize: 1000 }, 
-            fields: ['slug', 'documentId', 'price'],
-            publicationState: 'preview' 
-          }, { token }),
-          strapi.findMany<any>('categories', { populate: ['courses'] }),
-          strapi.findMany<any>('courses', {
-            pagination: { pageSize: 5 },
-            populate: { instructor: { fields: ['name'] } },
-            publicationState: 'preview',
-          }, { token })
-        ]);
-        
-        const coursesCount = coursesRes.meta?.pagination?.total || 0;
-        const drafts = (pendingRes.data || []).filter((c: any) => !c.publishedAt);
-        
+        const courses = await loadManagedCourses();
+        const drafts = courses.filter(course => !course.isPublished);
         setPendingCourses(drafts.slice(0, 5));
-        setRecentUsers(users.filter(u => (u as any).role !== 'admin').slice(0, 5));
-        
-        // Map courses to get prices
-        const coursePriceMap = new Map();
-        if (coursesRes.data) {
-          coursesRes.data.forEach((c: any) => {
-            coursePriceMap.set(c.slug, c.price || 0);
-            coursePriceMap.set(c.documentId, c.price || 0);
-          });
-        }
-        
-        const totalRevenue = enrollments.reduce((acc, curr) => acc + (coursePriceMap.get(curr.courseId) || 0), 0);
-        
-        setStats({
-          users: users.filter(u => (u as any).role !== 'admin').length,
-          courses: coursesCount,
-          revenue: totalRevenue,
-          drafts: drafts.length
-        });
-
-        // 4. Process Category Data for Pie Chart
-        if (categoriesRes.data) {
-          const pieData = categoriesRes.data.map((cat: any) => ({
-            name: cat.name,
-            value: cat.courses?.length || 0
-          })).filter((d: any) => d.value > 0);
-          setCategoryData(pieData);
-        }
+        const dateValue = (value: any) => value?.toMillis?.() || (value ? new Date(value).getTime() : 0);
+        setRecentUsers(users.filter(user => (user as any).role !== 'admin').sort((a, b) => dateValue((b as any).createdAt) - dateValue((a as any).createdAt)).slice(0, 5));
+        setStats({ users: users.filter(user => (user as any).role !== 'admin').length, courses: courses.length, enrollments: enrollments.length, drafts: drafts.length });
+        const categories = new Map<string, number>();
+        courses.forEach(course => { const name = course.category?.name || 'Chưa phân loại'; categories.set(name, (categories.get(name) || 0) + 1); });
+        setCategoryData([...categories].map(([name, value]) => ({ name, value })));
 
         // 5. Build Revenue/Growth Chart data from enrollments grouped by month
         const now = new Date();
-        const monthlyData: Record<string, { users: number; revenue: number }> = {};
+        const monthlyData: Record<string, { enrollments: number }> = {};
         for (let i = 6; i >= 0; i--) {
           const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
           const key = `T${d.getMonth() + 1}/${d.getFullYear().toString().slice(2)}`;
-          monthlyData[key] = { users: 0, revenue: 0 };
+          monthlyData[key] = { enrollments: 0 };
         }
         enrollments.forEach((e: any) => {
           // Fallback to createdAt if enrolledAt is missing, but typically it is enrolledAt
@@ -104,15 +66,14 @@ export default function AdminDashboardOverview() {
           if (ts) {
             const key = `T${ts.getMonth() + 1}/${ts.getFullYear().toString().slice(2)}`;
             if (monthlyData[key]) {
-              monthlyData[key].revenue += (coursePriceMap.get(e.courseId) || 0);
-              monthlyData[key].users += 1;
+              monthlyData[key].enrollments += 1;
             }
           }
         });
         setRevenueData(Object.entries(monthlyData).map(([name, val]) => ({ name, ...val })));
 
-      } catch (err) {
-        console.error('Error fetching admin stats:', err);
+      } catch {
+        setError('Chưa tải được thống kê. Vui lòng thử lại.');
       } finally {
         setLoading(false);
       }
@@ -125,10 +86,12 @@ export default function AdminDashboardOverview() {
     return <LoadingSkeleton type="dashboard" />;
   }
 
+  if (error) return <div role="alert" className="rounded-2xl border border-border p-6"><p>{error}</p><Button className="mt-4" onClick={() => window.location.reload()}>Tải lại thống kê</Button></div>;
+
   const statCards = [
     { title: 'Tổng Người dùng', value: stats.users.toLocaleString(), icon: Users, trend: 'Thành viên đăng ký', color: 'bg-blue-100 text-blue-600' },
-    { title: 'Tổng Khóa học', value: stats.courses.toLocaleString(), icon: BookOpen, trend: 'Hệ thống Strapi', color: 'bg-purple-100 text-purple-600' },
-    { title: 'Tổng Doanh thu', value: new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(stats.revenue), icon: DollarSign, trend: 'Firebase Enrollments', color: 'bg-emerald-100 text-emerald-600' },
+    { title: 'Tổng Khóa học', value: stats.courses.toLocaleString(), icon: BookOpen, trend: 'Khóa học trong hệ thống', color: 'bg-purple-100 text-purple-600' },
+    { title: 'Lượt đăng ký', value: stats.enrollments.toLocaleString(), icon: Users, trend: 'Tất cả hình thức ghi danh', color: 'bg-surface-mint text-ink-mint' },
     { title: 'Chờ duyệt', value: stats.drafts.toLocaleString(), icon: Clock, trend: 'Khóa học nháp', color: 'bg-amber-100 text-amber-600' },
   ];
 
@@ -166,19 +129,18 @@ export default function AdminDashboardOverview() {
 
       {/* Admin Charts */}
       <div className="grid gap-6 md:grid-cols-3">
-        <Card className="col-span-2 border-border/50 shadow-sm p-4 h-[400px]">
-          <h3 className="font-semibold mb-4 text-sm text-muted-foreground">Biểu đồ tăng trưởng doanh thu & người dùng</h3>
+        <Card className="md:col-span-2 border-border/50 shadow-sm p-4 h-[400px]">
+          <h3 className="font-semibold mb-4 text-sm text-muted-foreground">Lượt đăng ký trong 7 tháng gần nhất</h3>
           <div className="w-full h-[320px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={revenueData}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                 <XAxis dataKey="name" fontSize={12} tickMargin={10} />
                 <YAxis yAxisId="left" fontSize={12} />
-                <YAxis yAxisId="right" orientation="right" fontSize={12} />
+
                 <LineTooltip wrapperClassName="rounded-xl shadow-lg border-0" />
                 <Legend />
-                <Line yAxisId="left" type="monotone" dataKey="revenue" name="Doanh thu (VNĐ)" stroke="#8884d8" activeDot={{ r: 8 }} />
-                <Line yAxisId="right" type="monotone" dataKey="users" name="Người dùng" stroke="#82ca9d" />
+                <Line yAxisId="left" type="monotone" dataKey="enrollments" name="Lượt đăng ký" stroke="var(--primary)" isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -191,6 +153,7 @@ export default function AdminDashboardOverview() {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
+                    isAnimationActive={false}
                     data={categoryData}
                     cx="50%"
                     cy="50%"

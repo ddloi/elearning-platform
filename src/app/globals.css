@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -44,6 +42,14 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-surface-blue: var(--surface-blue);
+  --color-surface-mint: var(--surface-mint);
+  --color-surface-peach: var(--surface-peach);
+  --color-surface-lilac: var(--surface-lilac);
+  --color-ink-blue: var(--ink-blue);
+  --color-ink-mint: var(--ink-mint);
+  --color-ink-peach: var(--ink-peach);
+  --color-ink-lilac: var(--ink-lilac);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -56,7 +62,7 @@
 /* ===== LIGHT THEME - E-Learning Brand Colors ===== */
 :root {
   /* Primary Blue - #2563EB */
-  --primary: oklch(0.546 0.245 264.376);
+  --primary: oklch(0.50 0.215 266);
   --primary-foreground: oklch(0.985 0 0);
 
   /* Secondary Blue - #3B82F6 */
@@ -69,8 +75,8 @@
 
   /* Backgrounds */
   --background: oklch(1 0 0);
-  --card: oklch(0.985 0.002 247.839);
-  --card-foreground: oklch(0.145 0.024 264.376);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.035 266);
 
   /* Popover */
   --popover: oklch(1 0 0);
@@ -78,22 +84,22 @@
 
   /* Muted */
   --muted: oklch(0.97 0.005 264.376);
-  --muted-foreground: oklch(0.556 0.016 264.376);
+  --muted-foreground: oklch(0.46 0.026 266);
 
   /* Foreground & Text - #0F172A */
-  --foreground: oklch(0.145 0.024 264.376);
+  --foreground: oklch(0.24 0.035 266);
 
   /* Border - #E2E8F0 */
   --border: oklch(0.922 0.012 264.376);
-  --input: oklch(0.922 0.012 264.376);
+  --input: oklch(0.74 0.025 266);
   --ring: oklch(0.546 0.245 264.376);
 
   /* Semantic Colors */
   --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.627 0.214 145.071);
+  --success: oklch(0.46 0.115 160);
   --success-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.769 0.188 70.08);
-  --warning-foreground: oklch(0.145 0 0);
+  --warning: oklch(0.49 0.12 60);
+  --warning-foreground: oklch(0.985 0 0);
 
   /* Charts */
   --chart-1: oklch(0.546 0.245 264.376);
@@ -103,7 +109,23 @@
   --chart-5: oklch(0.577 0.245 27.325);
 
   /* Radius */
-  --radius: 0.75rem;
+  --radius: 1rem;
+
+  /* Topic surfaces pair with dark inks; pastel is never used for body text. */
+  --surface-blue: oklch(0.95 0.025 266);
+  --surface-mint: oklch(0.95 0.045 160);
+  --surface-peach: oklch(0.95 0.04 55);
+  --surface-lilac: oklch(0.95 0.035 300);
+  --ink-blue: oklch(0.39 0.15 266);
+  --ink-mint: oklch(0.34 0.075 160);
+  --ink-peach: oklch(0.38 0.09 45);
+  --ink-lilac: oklch(0.39 0.12 300);
+  --z-dropdown: 30;
+  --z-sticky: 40;
+  --z-modal-backdrop: 50;
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
 
   /* Sidebar */
   --sidebar: oklch(0.985 0.002 247.839);
@@ -125,8 +147,8 @@
   --popover: oklch(0.18 0.024 264.376);
   --popover-foreground: oklch(0.985 0 0);
 
-  --primary: oklch(0.623 0.214 259.815);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.76 0.13 266);
+  --primary-foreground: oklch(0.18 0.04 266);
 
   --secondary: oklch(0.25 0.024 264.376);
   --secondary-foreground: oklch(0.985 0 0);
@@ -138,8 +160,8 @@
   --muted-foreground: oklch(0.708 0 0);
 
   --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.627 0.214 145.071);
-  --success-foreground: oklch(0.985 0 0);
+  --success: oklch(0.78 0.14 160);
+  --success-foreground: oklch(0.18 0.04 160);
   --warning: oklch(0.769 0.188 70.08);
   --warning-foreground: oklch(0.145 0 0);
 
@@ -161,6 +183,14 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.623 0.214 259.815);
+  --surface-blue: oklch(0.26 0.045 266);
+  --surface-mint: oklch(0.26 0.04 160);
+  --surface-peach: oklch(0.28 0.04 55);
+  --surface-lilac: oklch(0.27 0.045 300);
+  --ink-blue: oklch(0.86 0.065 266);
+  --ink-mint: oklch(0.86 0.07 160);
+  --ink-peach: oklch(0.87 0.065 55);
+  --ink-lilac: oklch(0.86 0.065 300);
 }
 
 /* ===== BASE STYLES ===== */
@@ -171,6 +201,7 @@
   body {
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
+    line-height: 1.6;
   }
   html {
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -178,27 +209,30 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 4px; }
+  [id] { scroll-margin-top: 6rem; }
+  ::selection { background: var(--surface-lilac); color: var(--ink-lilac); }
 }
 
 /* ===== CUSTOM UTILITIES ===== */
 @layer utilities {
   /* Gradient text utility */
   .gradient-text {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, oklch(0.546 0.245 264.376), oklch(0.697 0.152 199.769));
+    color: var(--primary);
   }
 
   /* Glass morphism */
   .glass {
-    background: oklch(1 0 0 / 80%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid oklch(1 0 0 / 20%);
+    background: var(--card);
+    border: 1px solid var(--border);
   }
 
   .dark .glass {
-    background: oklch(0.13 0.024 264.376 / 80%);
-    border: 1px solid oklch(1 0 0 / 10%);
+    background: var(--card);
+    border: 1px solid var(--border);
   }
 
   /* Gradient backgrounds */
@@ -220,11 +254,11 @@
 
   /* Subtle card hover */
   .card-hover {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 180ms ease-out, box-shadow 180ms ease-out;
   }
   .card-hover:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 20px 40px oklch(0 0 0 / 8%), 0 8px 16px oklch(0 0 0 / 4%);
+    transform: translateY(-3px);
+    box-shadow: 0 12px 28px oklch(0.24 0.035 266 / 9%);
   }
 
   /* Shimmer loading animation */
@@ -260,24 +294,14 @@
   50% { box-shadow: 0 0 40px oklch(0.546 0.245 264.376 / 40%); }
 }
 
-/* ===== SCROLLBAR STYLING ===== */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: oklch(0.8 0 0);
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.65 0 0);
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: oklch(0.35 0 0);
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.45 0 0);
+/* Respect the learner's motion preference across CSS and existing components. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .card-hover:hover { transform: none; }
 }

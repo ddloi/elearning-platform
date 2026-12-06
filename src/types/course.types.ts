@@ -8,6 +8,7 @@ export type CourseStatus = 'draft' | 'published' | 'archived';
 export type { Category, Instructor, Lesson, Review };
 
 export interface Course {
+  isDemo?: boolean;
   id: number;
   documentId: string;
   title: string;
@@ -34,6 +35,7 @@ export interface Course {
 }
 
 export interface CourseCard {
+  isDemo?: boolean;
   id: number;
   title: string;
   slug: string;

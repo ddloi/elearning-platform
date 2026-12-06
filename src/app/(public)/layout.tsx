@@ -12,7 +12,7 @@ export default function PublicLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="flex-1 pt-16 lg:pt-20">
+      <main id="main-content" tabIndex={-1} className="flex-1 pt-16 lg:pt-20">
         {children}
       </main>
       <Footer />

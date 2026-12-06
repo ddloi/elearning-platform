@@ -1,100 +1,97 @@
-'use client';
-
-import { motion } from 'framer-motion';
-import { LANDING_CATEGORIES } from '@/lib/constants';
-import Link from 'next/link';
+import Link from "next/link";
 import {
+  ArrowUpRight,
   Code2,
   Palette,
-  Megaphone,
   Database,
   Smartphone,
   Cloud,
-  Brain,
-  Briefcase,
-} from 'lucide-react';
-
-const iconMap: Record<string, React.ElementType> = {
-  Code2,
-  Palette,
   Megaphone,
-  Database,
-  Smartphone,
-  Cloud,
-  Brain,
-  Briefcase,
-};
+} from "lucide-react";
 
-/**
- * Khu vực hiển thị các danh mục khóa học (Lập trình, Marketing, Thiết kế...) trên trang chủ.
- */
+const topics = [
+  {
+    name: "Lập trình web",
+    note: "Tạo nên những trải nghiệm trên web",
+    slug: "web-development",
+    icon: Code2,
+    color: "bg-[oklch(0.93_0.04_260)] text-[oklch(0.35_0.15_260)]",
+  },
+  {
+    name: "Thiết kế UI/UX",
+    note: "Hiểu người dùng, thiết kế có chủ đích",
+    slug: "ui-ux-design",
+    icon: Palette,
+    color: "bg-[oklch(0.93_0.05_310)] text-[oklch(0.35_0.12_310)]",
+  },
+  {
+    name: "Dữ liệu & AI",
+    note: "Tìm câu trả lời từ dữ liệu",
+    slug: "data-science-ai",
+    icon: Database,
+    color: "bg-[oklch(0.94_0.05_155)] text-[oklch(0.32_0.08_155)]",
+  },
+  {
+    name: "Ứng dụng di động",
+    note: "Đưa ý tưởng lên màn hình nhỏ",
+    slug: "mobile-app",
+    icon: Smartphone,
+    color: "bg-[oklch(0.94_0.06_70)] text-[oklch(0.35_0.09_50)]",
+  },
+  {
+    name: "DevOps & Cloud",
+    note: "Vận hành ứng dụng vững vàng",
+    slug: "devops-cloud",
+    icon: Cloud,
+    color: "bg-[oklch(0.94_0.04_220)] text-[oklch(0.34_0.08_230)]",
+  },
+  {
+    name: "Digital Marketing",
+    note: "Kết nối sản phẩm với đúng người",
+    slug: "digital-marketing-2",
+    icon: Megaphone,
+    color: "bg-[oklch(0.94_0.04_20)] text-[oklch(0.38_0.1_20)]",
+  },
+];
+
 export function CategoriesSection() {
   return (
-    <section className="py-24 lg:py-32 bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-12">
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-          >
-            <span className="text-sm font-medium text-primary tracking-wide uppercase inline-flex items-center gap-2">
-              <span className="w-6 h-px bg-primary" /> Top Categories</span>
-            <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight text-foreground">
-              Explore by Industry Domain
-            </h2>
-          </motion.div>
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.4, delay: 0.2 }}
-          >
-            <Link
-              href="/courses"
-              className="text-sm font-medium text-primary hover:text-primary/80 transition-colors inline-flex items-center gap-1"
-            >
-              Explore All Categories &rarr;
-            </Link>
-          </motion.div>
+    <section className="py-16 lg:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-9 max-w-xl">
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            Bạn muốn giỏi hơn ở đâu?
+          </h2>
+          <p className="mt-3 text-muted-foreground">
+            Đi theo sự tò mò của bạn. Mỗi chủ đề là một hướng đi mới.
+          </p>
         </div>
-
-        {/* Grid — clean, no card hover shadow AI */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-          {LANDING_CATEGORIES.map((category, index) => {
-            const Icon = iconMap[category.icon] || Code2;
-            return (
-              <motion.div
-                key={category.name}
-                initial={{ opacity: 0, y: 12 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: index * 0.05 }}
+        <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          {topics.map(({ icon: Icon, ...topic }) => (
+            <Link
+              key={topic.slug}
+              href={"/courses?category=" + topic.slug}
+              className="group flex items-center gap-4 border-b border-border py-6"
+            >
+              <span
+                className={
+                  "flex size-14 shrink-0 items-center justify-center rounded-2xl " +
+                  topic.color
+                }
               >
-                <Link
-                  href={`/courses?category=${category.name.toLowerCase()}`}
-                  className="group flex items-center gap-3 p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-primary/[0.03] transition-all duration-200"
-                >
-                  <div
-                    className="w-9 h-9 rounded-lg flex-shrink-0 flex items-center justify-center"
-                    style={{ backgroundColor: `${category.color}18`, color: category.color }}
-                  >
-                    <Icon className="w-4.5 h-4.5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-foreground group-hover:text-primary transition-colors truncate">
-                      {category.name}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {category.count} courses
-                    </div>
-                  </div>
-                </Link>
-              </motion.div>
-            );
-          })}
+                <Icon className="size-6" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold group-hover:text-primary">
+                  {topic.name}
+                </span>
+                <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                  {topic.note}
+                </span>
+              </span>
+              <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none" />
+            </Link>
+          ))}
         </div>
       </div>
     </section>

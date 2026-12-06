@@ -1,300 +1,86 @@
-'use client';
-
-import { useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { cn } from '@/lib/utils';
-import { ChevronLeft, ChevronRight, HelpCircle, CheckCircle2, XCircle, Trophy } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { QuizTimer } from '@/components/quiz/quiz-timer';
-import { QuestionCard } from '@/components/quiz/question-card';
-import { useAuthStore } from '@/stores/auth-store';
-import { enrollmentService } from '@/services/firebase/enrollment.service';
-import { db } from '@/lib/firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import type { Quiz } from '@/types';
+"use client";
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2, Timer, Trophy } from 'lucide-react';
+import { authenticatedApi } from '@/lib/authenticated-api';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
-interface QuizClientProps {
-  quiz: Quiz;
-  courseSlug?: string;
-}
+type Quiz = { title: string; description?: string; passingScore: number; questions: { id: number; text: string; type: string; options: { id?: number; text: string }[] }[] };
+type Start = { quiz: Quiz; attemptId: string; deadline: number | null; courseSlug: string };
+type Result = { score: number; correct: number; total: number; passed: boolean };
 
-export function QuizClient({ quiz, courseSlug }: QuizClientProps) {
-  const router = useRouter();
-  const { user } = useAuthStore();
-  const [currentIdx, setCurrentIdx] = useState(0);
-  // answers: questionId -> optionId
-  const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [score, setScore] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export function QuizClient({ quizId, courseSlug }: { quizId: string; courseSlug?: string }) {
+  const [attempt, setAttempt] = useState<Start | null>(null);
+  const [answers, setAnswers] = useState<Record<string, number[]>>({});
+  const [index, setIndex] = useState(0);
+  const [result, setResult] = useState<Result | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const submitting = useRef(false);
+  const timeSubmitted = useRef(false);
+  const answerRef = useRef(answers);
+  useEffect(() => { answerRef.current = answers; }, [answers]);
+  const back = courseSlug ? `/learn/${courseSlug}` : '/my-courses';
 
-  const questions = quiz.questions || [];
-  const totalQuestions = questions.length;
-  const question = questions[currentIdx];
-  const answeredCount = Object.keys(answers).length;
-  const canSubmit = answeredCount === totalQuestions;
-  const progress = (currentIdx / Math.max(totalQuestions, 1)) * 100;
-
-  const handleSelectOption = useCallback((optionId: string) => {
-    if (isSubmitted) return;
-    setAnswers(prev => ({
-      ...prev,
-      [question.id]: Number(optionId)
-    }));
-  }, [question?.id, isSubmitted]);
-
-  const handleNext = () => {
-    if (currentIdx < totalQuestions - 1) setCurrentIdx(prev => prev + 1);
+  const start = async () => {
+    setBusy(true); setError('');
+    try {
+      const data = await authenticatedApi<Start>('/api/quiz', { action: 'start', quizId, courseSlug });
+      setAttempt(data); setAnswers({}); setIndex(0); setResult(null); timeSubmitted.current = false;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Không thể mở bài kiểm tra.'); }
+    finally { setBusy(false); }
   };
 
-  const handlePrev = () => {
-    if (currentIdx > 0) setCurrentIdx(prev => prev - 1);
-  };
+  const submit = useCallback(async () => {
+    if (!attempt || submitting.current) return;
+    submitting.current = true; setBusy(true); setError('');
+    try { setResult(await authenticatedApi<Result>('/api/quiz', { action: 'submit', attemptId: attempt.attemptId, answers: answerRef.current })); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Chưa lưu được bài làm. Vui lòng thử lại.'); }
+    finally { submitting.current = false; setBusy(false); }
+  }, [attempt]);
 
-  const handleSubmit = async () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
+  useEffect(() => {
+    if (!attempt?.deadline || result) return;
+    const tick = () => {
+      const seconds = Math.max(0, Math.ceil((attempt.deadline! - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (seconds === 0 && !timeSubmitted.current) { timeSubmitted.current = true; void submit(); }
+    };
+    tick(); const interval = setInterval(tick, 1000); return () => clearInterval(interval);
+  }, [attempt, result, submit]);
 
-    // Grade: count correct
-    let correct = 0;
-    let totalPoints = 0;
-    let earnedPoints = 0;
-    questions.forEach(q => {
-      const pts = q.points || 100;
-      totalPoints += pts;
-      const selectedOptionId = answers[q.id];
-      const selectedOption = q.options?.find((o: any) => o.id === selectedOptionId);
-      if (selectedOption?.isCorrect) {
-        correct++;
-        earnedPoints += pts;
-      }
-    });
-
-    const finalScore = totalQuestions > 0 ? Math.round((correct / totalQuestions) * 100) : 0;
-    setScore(finalScore);
-    setIsSubmitted(true);
-
-    // Persist to Firebase
-    if (user?.uid) {
-      try {
-        // Save quiz attempt
-        const attemptRef = doc(db, 'users', user.uid, 'quiz_attempts', `quiz_${quiz.id}_${Date.now()}`);
-        await setDoc(attemptRef, {
-          quizId: quiz.id,
-          quizTitle: quiz.title,
-          courseSlug: courseSlug || '',
-          score: finalScore,
-          earnedPoints,
-          totalPoints,
-          correct,
-          total: totalQuestions,
-          passed: finalScore >= (quiz.passingScore || 80),
-          completedAt: serverTimestamp(),
-        });
-
-        // Update course progress with quiz score
-        if (courseSlug) {
-          await enrollmentService.updateProgress(user.uid, courseSlug, {
-            score: finalScore,
-          });
-        }
-      } catch (err) {
-        console.error('Failed to save quiz attempt:', err);
-      }
-    }
-
-    setIsSubmitting(false);
-  };
-
-  const handleTimeUp = () => {
-    handleSubmit();
-  };
-
-  // === Result Screen ===
-  if (isSubmitted) {
-    const passed = score >= (quiz.passingScore || 80);
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-        <div className="w-full max-w-lg bg-card p-8 rounded-xl border border-border shadow-xl text-center space-y-6">
-          {/* Icon */}
-          <div className={cn(
-            "w-24 h-24 rounded-full flex items-center justify-center mx-auto",
-            passed ? "bg-green-500/10" : "bg-red-500/10"
-          )}>
-            {passed
-              ? <Trophy className="w-12 h-12 text-green-500" />
-              : <XCircle className="w-12 h-12 text-red-500" />
-            }
-          </div>
-
-          <div>
-            <h2 className="text-2xl font-bold">
-              {passed ? 'Chúc mừng! Bạn đã vượt qua!' : 'Chưa đạt yêu cầu'}
-            </h2>
-            <p className="text-muted-foreground mt-2 text-sm">
-              {quiz.title}
-            </p>
-          </div>
-
-          {/* Score */}
-          <div className="p-6 bg-muted/50 rounded-xl space-y-3">
-            <div className="text-6xl font-black text-primary">
-              {score}<span className="text-2xl text-muted-foreground font-normal">/100</span>
-            </div>
-            <p className={cn("font-semibold text-sm", passed ? "text-green-500" : "text-red-500")}>
-              {passed
-                ? `✓ Đạt yêu cầu (tối thiểu ${quiz.passingScore || 80}/100)`
-                : `✗ Chưa đạt (cần ${quiz.passingScore || 80}/100 để qua)`
-              }
-            </p>
-            <p className="text-muted-foreground text-sm">
-              Đúng <span className="font-semibold text-foreground">
-                {questions.filter(q => {
-                  const selectedOption = q.options?.find((o: any) => o.id === answers[q.id]);
-                  return selectedOption?.isCorrect;
-                }).length}
-              </span> / {totalQuestions} câu
-            </p>
-          </div>
-
-          {/* Passed bonus message */}
-          {passed && (
-            <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400 bg-green-500/10 rounded-xl px-4 py-3">
-              <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-              <span>Điểm đã được lưu vào hệ thống của bạn!</span>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex gap-3 justify-center">
-            {courseSlug && (
-              <Button
-                variant="outline"
-                className="rounded-lg font-semibold flex-1"
-                onClick={() => router.push(`/learn/${courseSlug}`)}
-              >
-                Quay lại khóa học
-              </Button>
-            )}
-            <Button
-              className="rounded-lg font-semibold flex-1"
-              onClick={() => router.push('/my-courses')}
-            >
-              Khóa học của tôi
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // === Quiz Screen ===
-  if (totalQuestions === 0) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <HelpCircle className="w-16 h-16 text-muted-foreground mx-auto" />
-          <h2 className="text-xl font-semibold">Quiz chưa có câu hỏi nào</h2>
-          <p className="text-muted-foreground text-sm">Giảng viên chưa thêm câu hỏi vào quiz này.</p>
-          <Button onClick={() => router.back()} variant="outline" className="rounded-lg">
-            <ChevronLeft className="w-4 h-4 mr-2" /> Quay lại
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-muted/10 flex flex-col">
-      {/* Header */}
-      <header className="h-16 border-b border-border bg-card flex items-center justify-between px-4 sm:px-8 sticky top-0 z-10">
-        <div className="flex items-center gap-4">
-          <Link href={courseSlug ? `/learn/${courseSlug}` : '/my-courses'}>
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <ChevronLeft className="w-5 h-5" />
-            </Button>
-          </Link>
-          <div className="hidden sm:flex items-center gap-2 font-medium">
-            <HelpCircle className="w-5 h-5 text-primary" />
-            <h1 className="text-sm truncate max-w-[300px] lg:max-w-md">{quiz.title}</h1>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <div className="hidden sm:block text-sm text-muted-foreground font-medium">
-            Đã làm: <span className="text-foreground">{answeredCount}/{totalQuestions}</span>
-          </div>
-          {quiz.timeLimit && (
-            <QuizTimer initialMinutes={quiz.timeLimit} onTimeUp={handleTimeUp} />
-          )}
-          <Button
-            onClick={handleSubmit}
-            disabled={!canSubmit || isSubmitting}
-            className="rounded-lg font-bold bg-success hover:bg-success/90 text-success-foreground ml-2"
-          >
-            {isSubmitting ? 'Đang nộp...' : 'Nộp bài'}
-          </Button>
-        </div>
-      </header>
-
-      {/* Progress bar */}
-      <Progress value={progress} className="h-1 rounded-none bg-border" />
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-y-auto p-4 sm:p-8 flex flex-col pb-32">
-        <div className="flex-1 flex flex-col justify-center">
-          <QuestionCard
-            question={question.text}
-            options={(question.options || []).map((o: any) => ({
-              id: String(o.id),
-              text: o.text
-            }))}
-            selectedOptionId={answers[question.id] ? String(answers[question.id]) : undefined}
-            onSelect={handleSelectOption}
-            index={currentIdx + 1}
-            total={totalQuestions}
-          />
-        </div>
-      </main>
-
-      {/* Navigation Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 h-20 bg-card border-t border-border px-4 sm:px-8 flex items-center justify-between shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
-        <Button
-          variant="outline"
-          onClick={handlePrev}
-          disabled={currentIdx === 0}
-          className="rounded-lg w-32 font-semibold"
-        >
-          <ChevronLeft className="w-4 h-4 mr-2" /> Câu trước
-        </Button>
-
-        <div className="flex gap-1.5 items-center">
-          {questions.map((q, idx) => (
-            <div
-              key={q.id}
-              className={cn(
-                "h-2.5 rounded-full cursor-pointer transition-all duration-200",
-                currentIdx === idx
-                  ? "w-6 bg-primary"
-                  : answers[q.id]
-                    ? "w-2.5 bg-primary/50"
-                    : "w-2.5 bg-muted"
-              )}
-              onClick={() => setCurrentIdx(idx)}
-            />
-          ))}
-        </div>
-
-        <Button
-          onClick={handleNext}
-          disabled={currentIdx === totalQuestions - 1}
-          className="rounded-lg w-32 font-semibold gap-2"
-        >
-          Câu tiếp <ChevronRight className="w-4 h-4 ml-2" />
-        </Button>
-      </footer>
-    </div>
-  );
+  const question = attempt?.quiz.questions[index];
+  const count = attempt?.quiz.questions.length || 0;
+  const answered = Object.values(answers).filter(value => value.length > 0).length;
+  return <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+    <Link href={back} className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft className="size-4" /> Quay lại khóa học</Link>
+    {error && <div role="alert" className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>}
+    {!attempt ? <section className="rounded-3xl border border-border bg-card p-7 sm:p-12">
+      <div className="mb-6 flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"><ClipboardCheck className="size-8" /></div>
+      <h1 className="text-3xl font-bold">Sẵn sàng thử sức?</h1>
+      <p className="mt-4 max-w-xl leading-7 text-muted-foreground">Ôn lại kiến thức qua bài kiểm tra. Bạn có thể chuyển giữa các câu trước khi nộp. Nếu bài có giới hạn thời gian, đồng hồ bắt đầu khi bạn chọn bắt đầu.</p>
+      <p className="mt-3 text-sm text-muted-foreground">Kết quả chỉ hiển thị sau khi bài làm đã được chấm và lưu thành công.</p>
+      <Button onClick={start} disabled={busy} className="mt-8 h-12 rounded-xl px-7">{busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />} {busy ? 'Đang mở bài...' : 'Bắt đầu làm bài'}</Button>
+    </section> : result ? <section className="rounded-3xl border border-border bg-card p-8 text-center sm:p-12" aria-live="polite">
+      <div className="mx-auto mb-6 flex size-20 items-center justify-center rounded-3xl bg-primary/10 text-primary"><Trophy className="size-10" /></div>
+      <h1 className="text-3xl font-bold">{result.passed ? 'Bạn đã vượt qua bài kiểm tra!' : 'Thêm một chút luyện tập nữa nhé'}</h1>
+      <p className="mt-3 text-muted-foreground">{attempt.quiz.title}</p>
+      <p className="my-8 text-6xl font-extrabold text-primary">{result.score}<span className="text-xl font-medium text-muted-foreground"> / 100</span></p>
+      <p className="text-muted-foreground">Đúng {result.correct}/{result.total} câu · Điểm đạt: {attempt.quiz.passingScore ?? 80}/100</p>
+      <p className="mt-4 inline-flex items-center gap-2 text-sm"><CheckCircle2 className="size-4 text-success" /> Bài làm đã được lưu.</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-3"><Link href={`/learn/${attempt.courseSlug}`} className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground">Tiếp tục học</Link><Button variant="outline" onClick={start} disabled={busy} className="h-12 rounded-xl">Làm lại bài kiểm tra</Button></div>
+    </section> : question && <section>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-bold">{attempt.quiz.title}</h1><p className="mt-2 text-sm text-muted-foreground">Đã trả lời {answered}/{count} câu</p></div>{remaining !== null && <div className="flex items-center gap-2 rounded-xl bg-muted px-4 py-3 font-mono" aria-label="Thời gian còn lại"><Timer className="size-4" />{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</div>}</div>
+      <div className="mb-6 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={count} aria-label="Số câu đã trả lời"><div className="h-full bg-primary transition-[width] motion-reduce:transition-none" style={{ width: `${answered / count * 100}%` }} /></div>
+      <fieldset disabled={busy || remaining === 0} className="rounded-3xl border border-border bg-card p-5 sm:p-8"><legend className="sr-only">Câu {index + 1}</legend><p className="mb-3 text-sm font-semibold text-primary">Câu {index + 1} / {count}</p><h2 className="mb-2 text-xl font-semibold leading-relaxed">{question.text}</h2><p className="mb-6 text-sm text-muted-foreground">{question.type === 'multiple_choice' ? 'Chọn tất cả đáp án đúng.' : 'Chọn một đáp án đúng.'}</p><div className="space-y-3">{question.options.map((option, i) => {
+        const id = option.id ?? i, checked = answers[question.id]?.includes(id) || false;
+        return <label key={id} className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors focus-within:ring-2 focus-within:ring-ring', checked ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted')}><input type={question.type === 'multiple_choice' ? 'checkbox' : 'radio'} name={`question-${question.id}`} checked={checked} onChange={() => setAnswers(previous => ({ ...previous, [question.id]: question.type === 'multiple_choice' ? checked ? (previous[question.id] || []).filter(value => value !== id) : [...(previous[question.id] || []), id] : [id] }))} className="mt-1 size-4 shrink-0 accent-primary" /><span>{option.text}</span></label>;
+      })}</div></fieldset>
+      <div className="my-6 flex flex-wrap gap-2" aria-label="Chuyển câu hỏi">{attempt.quiz.questions.map((q, i) => <button key={q.id} type="button" onClick={() => setIndex(i)} aria-current={index === i ? 'step' : undefined} aria-label={`Câu ${i + 1}${answers[q.id]?.length ? ', đã trả lời' : ', chưa trả lời'}`} className={cn('size-11 rounded-xl border text-sm font-semibold', index === i ? 'border-primary bg-primary text-primary-foreground' : answers[q.id]?.length ? 'border-primary/30 bg-primary/10 text-primary' : 'border-border bg-card')}>{i + 1}</button>)}</div>
+      <div className="flex flex-wrap justify-between gap-3"><Button variant="outline" onClick={() => setIndex(i => i - 1)} disabled={index === 0} className="h-11 rounded-xl"><ArrowLeft className="size-4" /> Câu trước</Button>{index < count - 1 ? <Button onClick={() => setIndex(i => i + 1)} className="h-11 rounded-xl">Câu tiếp <ArrowRight className="size-4" /></Button> : <Button onClick={submit} disabled={busy} className="h-11 rounded-xl">{busy && <Loader2 className="size-4 animate-spin" />} {busy ? 'Đang lưu bài...' : `Nộp bài (${answered}/${count})`}</Button>}</div>
+      <p className="mt-4 text-sm text-muted-foreground">Bạn có thể nộp khi chưa trả lời hết. Câu bỏ trống không được tính điểm.</p>
+    </section>}
+  </div>;
 }

@@ -30,7 +30,6 @@ export default function AdminUsersPage() {
 
   // Create instructor form state
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
-  const [adminPassword, setAdminPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [formError, setFormError] = useState('');
   const [formLoading, setFormLoading] = useState(false);
@@ -40,26 +39,6 @@ export default function AdminUsersPage() {
     try {
       setLoading(true);
       let data = await firestoreService.getDocuments<UserProfile>('users');
-
-      // Auto seed default instructors into Firestore if missing
-      const defaultInstructors = [
-        { uid: 'inst_nguyen_van_an', name: 'Nguyễn Văn An', email: 'nguyen.van.an@elearning.com', role: 'instructor' as const, status: 'active' as const },
-        { uid: 'inst_pham_thi_lan', name: 'Phạm Thị Lan', email: 'pham.thi.lan@elearning.com', role: 'instructor' as const, status: 'active' as const },
-        { uid: 'inst_tran_duc_nam', name: 'Trần Đức Nam', email: 'tran.duc.nam@elearning.com', role: 'instructor' as const, status: 'active' as const },
-        { uid: 'inst_le_hoang_mai', name: 'Lê Hoàng Mai', email: 'le.hoang.mai@elearning.com', role: 'instructor' as const, status: 'active' as const },
-      ];
-
-      let seededNew = false;
-      for (const inst of defaultInstructors) {
-        if (!data.some(u => u.email === inst.email || u.uid === inst.uid)) {
-          await firestoreService.setDocument('users', inst.uid, inst);
-          seededNew = true;
-        }
-      }
-
-      if (seededNew) {
-        data = await firestoreService.getDocuments<UserProfile>('users');
-      }
 
       // Don't show admin account in the list
       setUsers(data.filter(u => u.role !== 'admin'));
@@ -110,12 +89,12 @@ export default function AdminUsersPage() {
     e.preventDefault();
     setFormError('');
     setFormSuccess('');
-    if (!formData.name || !formData.email || !formData.password || !adminPassword) {
+    if (!formData.name || !formData.email || !formData.password) {
       setFormError('Vui lòng điền đầy đủ tất cả các trường.');
       return;
     }
-    if (formData.password.length < 6) {
-      setFormError('Mật khẩu phải có ít nhất 6 ký tự.');
+    if (formData.password.length < 12) {
+      setFormError('Mật khẩu phải có ít nhất 12 ký tự.');
       return;
     }
     setFormLoading(true);
@@ -125,11 +104,10 @@ export default function AdminUsersPage() {
         formData.password,
         formData.name,
         adminUser!.email,
-        adminPassword
+        ''
       );
       setFormSuccess(`Đã tạo tài khoản giảng viên cho ${formData.name} thành công!`);
       setFormData({ name: '', email: '', password: '' });
-      setAdminPassword('');
       fetchUsers(); // Refresh list
     } catch (err: any) {
       setFormError(err.message || 'Tạo tài khoản thất bại.');
@@ -224,18 +202,7 @@ export default function AdminUsersPage() {
                 </div>
               </div>
 
-              <div className="border-t border-border/50 pt-4">
-                <label className="text-sm font-medium mb-1 block text-muted-foreground">
-                  Xác nhận bằng mật khẩu Admin của bạn
-                </label>
-                <Input
-                  type="password"
-                  placeholder="Mật khẩu của Admin"
-                  value={adminPassword}
-                  onChange={e => setAdminPassword(e.target.value)}
-                  disabled={formLoading}
-                />
-              </div>
+
 
               <div className="flex gap-3 pt-2">
                 <Button

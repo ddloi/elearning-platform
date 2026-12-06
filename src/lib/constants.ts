@@ -1,50 +1,50 @@
 // ===== APP CONSTANTS =====
 
 export const APP_NAME = 'EduFlow';
-export const APP_DESCRIPTION = 'Modern online learning platform featuring industry-leading courses and expert instructors';
+export const APP_DESCRIPTION = 'Khám phá khóa học, thực hành từng bước và phát triển kỹ năng của bạn';
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
 // ===== NAVIGATION =====
 
 export const NAV_LINKS = [
-  { href: '/', label: 'Home' },
-  { href: '/courses', label: 'Courses' },
-  { href: '/about', label: 'About Us' },
-  { href: '/contact', label: 'Contact' },
+  { href: '/', label: 'Trang chủ' },
+  { href: '/courses', label: 'Khóa học' },
+  { href: '/about', label: 'Về EduFlow' },
+  { href: '/contact', label: 'Liên hệ' },
 ] as const;
 
 export const DASHBOARD_NAV = [
-  { href: '/dashboard', label: 'Dashboard', icon: 'LayoutDashboard' },
-  { href: '/my-courses', label: 'My Courses', icon: 'BookOpen' },
-  { href: '/certificates', label: 'Certificates', icon: 'Award' },
-  { href: '/wishlist', label: 'Wishlist', icon: 'Heart' },
-  { href: '/leaderboard', label: 'Leaderboard', icon: 'Trophy' },
-  { href: '/profile', label: 'Profile Settings', icon: 'User' },
+  { href: '/dashboard', label: 'Góc học tập', icon: 'LayoutDashboard' },
+  { href: '/my-courses', label: 'Khóa học của tôi', icon: 'BookOpen' },
+  { href: '/certificates', label: 'Chứng chỉ', icon: 'Award' },
+  { href: '/wishlist', label: 'Yêu thích', icon: 'Heart' },
+  { href: '/leaderboard', label: 'Bảng xếp hạng', icon: 'Trophy' },
+  { href: '/profile', label: 'Hồ sơ cá nhân', icon: 'User' },
 ] as const;
 
 export const ADMIN_NAV = [
-  { href: '/admin', label: 'Analytics', icon: 'BarChart3' },
-  { href: '/admin/courses', label: 'Courses', icon: 'BookOpen' },
-  { href: '/admin/lessons', label: 'Lessons', icon: 'PlayCircle' },
-  { href: '/admin/users', label: 'Users', icon: 'Users' },
-  { href: '/admin/quizzes', label: 'Quizzes', icon: 'FileQuestion' },
-  { href: '/admin/reviews', label: 'Reviews', icon: 'MessageSquare' },
+  { href: '/admin', label: 'Tổng quan', icon: 'BarChart3' },
+  { href: '/admin/courses', label: 'Khóa học', icon: 'BookOpen' },
+  { href: '/admin/lessons', label: 'Bài học', icon: 'PlayCircle' },
+  { href: '/admin/users', label: 'Người dùng', icon: 'Users' },
+  { href: '/admin/quizzes', label: 'Bài kiểm tra', icon: 'FileQuestion' },
+  { href: '/admin/reviews', label: 'Đánh giá', icon: 'MessageSquare' },
 ] as const;
 
 // ===== COURSE FILTERS =====
 
 export const DIFFICULTY_OPTIONS = [
-  { value: 'beginner', label: 'Beginner', color: '#22C55E' },
-  { value: 'intermediate', label: 'Intermediate', color: '#F59E0B' },
-  { value: 'advanced', label: 'Advanced', color: '#EF4444' },
+  { value: 'beginner', label: 'Cơ bản', color: '#22C55E' },
+  { value: 'intermediate', label: 'Trung cấp', color: '#F59E0B' },
+  { value: 'advanced', label: 'Nâng cao', color: '#EF4444' },
 ] as const;
 
 export const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest First' },
-  { value: 'popular', label: 'Most Popular' },
-  { value: 'rating', label: 'Highest Rated' },
-  { value: 'price-asc', label: 'Price: Low to High' },
-  { value: 'price-desc', label: 'Price: High to Low' },
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'popular', label: 'Phổ biến' },
+  { value: 'rating', label: 'Đánh giá cao' },
+  { value: 'price-asc', label: 'Giá tăng dần' },
+  { value: 'price-desc', label: 'Giá giảm dần' },
 ] as const;
 
 // ===== PAGINATION =====
@@ -102,24 +102,24 @@ export const TESTIMONIALS = [
 
 export const FAQ_ITEMS = [
   {
-    question: 'What is EduFlow?',
-    answer: 'EduFlow is an enterprise e-learning platform delivering top-tier technical courses taught by industry veterans in software engineering, system design, data science, and modern technology stacks.',
+    question: 'EduFlow giúp tôi học như thế nào?',
+    answer: 'EduFlow tập hợp các khóa học theo chủ đề, bài học và bài luyện tập. Bạn có thể khám phá nội dung phù hợp, theo dõi tiến độ và tiếp tục từ bài đang học.',
   },
   {
-    question: 'Can I preview courses before enrolling?',
-    answer: 'Yes! We offer free preview lessons for every course so you can evaluate the teaching style and curriculum depth before making a commitment. All paid courses include a 30-day money-back guarantee.',
+    question: 'Tôi có thể xem trước nội dung không?',
+    answer: 'Bạn có thể xem đề cương và những bài được giảng viên đánh dấu học thử. Các điều kiện ghi danh được hiển thị trước khi xác nhận.',
   },
   {
-    question: 'How do I earn verified certificates?',
-    answer: 'Upon completing 100% of the lessons and successfully passing the end-of-module assessment quizzes, you will receive a verifiable digital certificate shareable directly on LinkedIn.',
+    question: 'Khi nào tôi nhận được chứng chỉ?',
+    answer: 'Hãy hoàn thành các bài học và yêu cầu đánh giá của khóa học. Mục Chứng chỉ trong tài khoản hiển thị kết quả hoàn thành mà hệ thống đã ghi nhận.',
   },
   {
-    question: 'Is EduFlow accessible on mobile devices?',
-    answer: 'Absolutely. EduFlow is fully responsive and optimized for seamless learning across desktops, tablets, and mobile devices.',
+    question: 'Tôi có thể học bằng điện thoại không?',
+    answer: 'Bạn có thể truy cập EduFlow bằng trình duyệt trên điện thoại, máy tính bảng hoặc máy tính. Đăng nhập cùng tài khoản để xem tiến độ đã lưu.',
   },
   {
-    question: 'How do I get instructor support if I get stuck?',
-    answer: 'Each course features an integrated community discussion room and Q&A section where instructors and peers provide timely support.',
+    question: 'Tôi cần làm gì khi gặp khó khăn trong bài học?',
+    answer: 'Bạn có thể đặt câu hỏi trong phần thảo luận của bài học. Nếu gặp lỗi tài khoản hoặc truy cập, hãy mở trang Liên hệ để xem cách nhận hỗ trợ.',
   },
 ] as const;
 

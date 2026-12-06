@@ -1,4 +1,8 @@
-import { strapi } from '@/lib/strapi';
+import 'server-only';
+import { cmsFetch, ownedCourse } from '@/lib/server/cms';
+import { requireActor } from '@/lib/server/auth';
+import { AccessError, requireRole, courseUpdateSchema } from '@/lib/security';
+import { z } from 'zod';
 import type { Course } from '@/types';
 
 export interface CreateCourseData {
@@ -18,6 +22,12 @@ class InstructorApi {
    * Create a new course as draft (isPublished: false).
    */
   async createCourse(data: CreateCourseData): Promise<Course> {
+    const actor = await requireActor();
+    requireRole(actor, ['admin', 'instructor']);
+    z.object({ title: z.string().trim().min(3).max(200), slug: z.string().regex(/^[a-z0-9-]+$/), description: z.string().min(1).max(100000), price: z.number().min(0).optional(), difficulty: z.enum(['beginner', 'intermediate', 'advanced']) }).parse(data);
+    const instructors = await cmsFetch('/instructors', { filters: { firebaseUid: { $eq: actor.uid } } });
+    const instructorId = actor.role === 'admin' ? data.instructorId : instructors.data?.[0]?.documentId;
+    if (!instructorId) throw new AccessError('Tài khoản chưa được liên kết với hồ sơ giảng viên. Vui lòng liên hệ quản trị viên.', 409);
     const payload = {
       title: data.title,
       slug: data.slug,
@@ -27,14 +37,14 @@ class InstructorApi {
       difficulty: data.difficulty,
       duration: data.duration,
       category: data.categoryId,
-      instructor: data.instructorId,
+      instructor: instructorId,
       isPublished: false,
       publishedAt: null,
     };
     
     // Strapi POST format: { data: { ...fields } }
     // Our StrapiClient handles wrapping it in `{ data }` in the `.post()` method
-    const response = await strapi.post<{ data: Course }>('/courses', payload);
+    const response = await cmsFetch<{ data: Course }>('/courses', {}, 'POST', payload);
     return response.data;
   }
 
@@ -42,40 +52,44 @@ class InstructorApi {
    * Fetch all courses for instructor (including drafts)
    */
   async getCourses(): Promise<Course[]> {
+    const actor = await requireActor();
+    requireRole(actor, ['admin', 'instructor']);
     const params = {
       populate: ['category', 'instructor'],
       sort: ['createdAt:desc'],
-      publicationState: 'preview', // Fetch drafts and published
+      status: 'draft',
+      ...(actor.role === 'instructor' ? { filters: { instructor: { firebaseUid: { $eq: actor.uid } } } } : {}),
     };
-    const response = await strapi.findMany<Course>('courses', params, { cache: 'no-store' });
+    const response = await cmsFetch<{ data: Course[] }>('/courses', params);
     return response.data || [];
   }
 
   async getCourseById(documentId: string): Promise<Course> {
-    const params = {
-      populate: ['category', 'instructor', 'lessons', 'thumbnail'],
-      publicationState: 'preview',
-    };
-    const response = await strapi.findOne<Course>('courses', documentId, params, { cache: 'no-store' });
-    return response.data;
+    return ownedCourse(documentId, await requireActor());
   }
 
   async updateCourse(documentId: string, data: Partial<CreateCourseData & { isPublished: boolean }>): Promise<Course> {
+    const parsed = courseUpdateSchema.safeParse(data);
+    if (!parsed.success) throw new AccessError('Thông tin cập nhật không hợp lệ hoặc chứa trường được bảo vệ.', 400);
+    data = parsed.data;
+    const actor = await requireActor();
+    await ownedCourse(documentId, actor);
+    if (data.isPublished !== undefined) requireRole(actor, ['admin']);
     const payload = {
       ...data,
       category: data.categoryId,
-      instructor: data.instructorId,
     };
     // Remove undefined/mapped fields
     delete payload.categoryId;
     delete payload.instructorId;
     
-    const response = await strapi.put<{ data: Course }>(`/courses/${documentId}`, payload);
+    const response = await cmsFetch<{ data: Course }>(`/courses/${documentId}`, {}, 'PUT', payload);
     return response.data;
   }
 
   async deleteCourse(documentId: string): Promise<void> {
-    await strapi.delete(`/courses/${documentId}`);
+    await ownedCourse(documentId, await requireActor());
+    await cmsFetch(`/courses/${documentId}`, {}, 'DELETE');
   }
 }
 

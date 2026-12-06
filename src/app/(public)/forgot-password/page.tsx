@@ -2,107 +2,32 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, Loader2, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { GraduationCap, ArrowLeft, MailCheck } from 'lucide-react';
-import { APP_NAME } from '@/lib/constants';
 import { authService } from '@/services/firebase/auth.service';
+import { AuthFrame } from '../login/auth-frame';
 
-/**
- * Trang Quên Mật Khẩu: Cho phép người dùng nhập email để nhận link khôi phục mật khẩu.
- */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
     setError('');
-    setSuccess('');
     setIsLoading(true);
+    try { await authService.resetPassword(email.trim()); setSuccess(true); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Chưa thể gửi yêu cầu. Vui lòng thử lại.'); }
+    finally { setIsLoading(false); }
+  }
 
-    try {
-      await authService.resetPassword(email);
-      setSuccess('Liên kết khôi phục mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư đến (và mục Spam).');
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-8 bg-card p-8 sm:p-10 rounded-3xl shadow-xl border border-border/50 relative overflow-hidden">
-        {/* Decorative background */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-bl-full blur-2xl" />
-        <div className="absolute bottom-0 left-0 w-32 h-32 bg-accent/10 rounded-tr-full blur-2xl" />
-
-        <div className="text-center relative z-10">
-          <Link href="/" className="inline-flex items-center justify-center gap-2 mb-6 group">
-            <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center shadow-md">
-              <GraduationCap className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-2xl font-bold tracking-tight">{APP_NAME}</span>
-          </Link>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Quên mật khẩu?</h2>
-          <p className="text-muted-foreground mt-2 text-sm">
-            Nhập email của bạn và chúng tôi sẽ gửi cho bạn liên kết để khôi phục mật khẩu.
-          </p>
-        </div>
-
-        {error && (
-          <div className="bg-destructive/10 border border-destructive text-destructive text-sm rounded-lg p-3 relative z-10 text-center font-medium">
-            {error}
-          </div>
-        )}
-
-        {success ? (
-          <div className="relative z-10 flex flex-col items-center gap-4 text-center">
-            <div className="w-16 h-16 bg-success/10 rounded-full flex items-center justify-center">
-              <MailCheck className="w-8 h-8 text-success" />
-            </div>
-            <p className="text-sm font-medium text-success">{success}</p>
-            <Link href="/login" className="w-full mt-4">
-              <Button className="w-full h-11 font-bold rounded-xl gradient-primary border-0 text-white shadow-md hover:shadow-lg transition-all">
-                Trở lại đăng nhập
-              </Button>
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium leading-none">
-                  Email
-                </label>
-                <Input 
-                  type="email" 
-                  placeholder="name@example.com" 
-                  className="mt-1.5 bg-background h-11"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-            </div>
-
-            <Button type="submit" disabled={isLoading} className="w-full h-11 font-bold rounded-xl gradient-primary border-0 text-white shadow-md hover:shadow-lg transition-all">
-              {isLoading ? 'Đang gửi...' : 'Gửi liên kết khôi phục'}
-            </Button>
-
-            <div className="text-center">
-              <Link href="/login" className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Quay lại đăng nhập
-              </Link>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
-  );
+  return <AuthFrame mode="reset"><div className="space-y-7">
+    <span className="flex size-14 items-center justify-center rounded-2xl bg-[var(--surface-peach)] text-[var(--ink-peach)]"><MailCheck className="size-7" /></span>
+    <div><h1 className="text-3xl font-extrabold tracking-tight">Quên mật khẩu?</h1><p className="mt-3 leading-relaxed text-muted-foreground">Không sao cả. Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.</p></div>
+    {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</p>}
+    {success ? <div role="status" className="space-y-4 rounded-2xl bg-[var(--surface-mint)] p-5 text-[var(--ink-mint)]"><h2 className="font-semibold">Kiểm tra hộp thư của bạn</h2><p className="text-sm leading-relaxed">Nếu <strong className="break-all">{email}</strong> có tài khoản phù hợp, bạn sẽ nhận được hướng dẫn khôi phục. Kiểm tra thư rác nếu chưa thấy email.</p><button type="button" onClick={() => setSuccess(false)} className="min-h-10 text-sm font-semibold underline underline-offset-4">Dùng email khác</button></div> : <form onSubmit={handleSubmit} className="space-y-5" aria-busy={isLoading}><div className="space-y-2"><label htmlFor="reset-email" className="text-sm font-semibold">Email của bạn</label><Input id="reset-email" name="email" type="email" autoComplete="email" placeholder="ban@example.com" value={email} onChange={e => setEmail(e.target.value)} required disabled={isLoading} className="h-12 rounded-xl bg-background" /></div><Button type="submit" disabled={isLoading} className="h-12 w-full rounded-xl font-semibold">{isLoading ? <><Loader2 className="size-4 motion-safe:animate-spin" />Đang gửi…</> : 'Gửi hướng dẫn khôi phục'}</Button></form>}
+    <Link href="/login" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft className="size-4" />Quay lại đăng nhập</Link>
+  </div></AuthFrame>;
 }

@@ -1,102 +1,35 @@
 import type { Lesson, Quiz } from '@/types';
 import { strapi } from '@/lib/strapi';
-import { getMockLessonBySlug, getMockQuizById } from '@/data/mock-courses';
+import { getMockLessonBySlug } from '@/data/mock-courses';
 
-const STRAPI_URL = process.env.NEXT_PUBLIC_STRAPI_URL || 'http://localhost:1337';
-const isLocalhostStrapi = STRAPI_URL.includes('localhost') || STRAPI_URL.includes('127.0.0.1');
-
-function shouldBypassStrapi(): boolean {
-  if (typeof window !== 'undefined') {
-    if (window.location.protocol === 'https:' && isLocalhostStrapi) {
-      return true;
-    }
-  }
-  return false;
-}
-
+/** Lesson/quiz access and answer-key removal are enforced by the server CMS boundary. */
 class LessonApi {
   async getLessonBySlug(slug: string): Promise<Lesson | null> {
-    if (shouldBypassStrapi()) {
-      return getMockLessonBySlug(slug);
-    }
-
+    const result = await strapi.findMany<Lesson>('lessons', { filters: { slug: { $eq: slug } } });
+    return result.data[0] || null;
     try {
-      const params = {
-        filters: { slug: { $eq: slug } },
-        publicationState: 'preview',
-        populate: {
-          course: {
-            fields: ['id', 'title', 'slug']
-          },
-          quiz: {
-            fields: ['id', 'documentId', 'title']
-          },
-          attachments: {
-            fields: ['id', 'url', 'name', 'ext', 'mime', 'size']
-          }
-        }
-      };
-      
-      const res = await strapi.findMany<Lesson>('lessons', params, { cache: 'no-store' });
-      if (res && res.data && res.data.length > 0) return res.data[0];
+      const result = await strapi.findMany<Lesson>('lessons', { filters: { slug: { $eq: slug } } });
+      if (result && result.data && result.data[0]) return result.data[0];
       return getMockLessonBySlug(slug);
     } catch {
       return getMockLessonBySlug(slug);
     }
   }
-
-  async getQuizByDocumentId(documentId: string): Promise<Quiz | null> {
-    if (shouldBypassStrapi()) {
-      return getMockQuizById(documentId);
-    }
-
+  async getQuizByDocumentId(id: string): Promise<Quiz | null> { return (await strapi.findOne<Quiz>('quizzes', id)).data; }
+  async getQuizById(id: string): Promise<Quiz | null> { return (await strapi.findMany<Quiz>('quizzes', { filters: { id: { $eq: id } } })).data[0] || null; }
+  async getQuizByDocumentId(id: string): Promise<Quiz | null> {
     try {
-      const params = {
-        populate: {
-          questions: {
-            populate: {
-              options: {
-                fields: ['id', 'text', 'isCorrect']
-              }
-            },
-            sort: ['order:asc']
-          }
-        }
-      };
-      const res = await strapi.findOne<Quiz>('quizzes', documentId, params, { cache: 'no-store' });
-      if (res && res.data) return res.data;
-      return getMockQuizById(documentId);
+      return (await strapi.findOne<Quiz>('quizzes', id)).data;
     } catch {
-      return getMockQuizById(documentId);
+      return null;
     }
   }
-
-  async getQuizById(quizId: string): Promise<Quiz | null> {
-    if (shouldBypassStrapi()) {
-      return getMockQuizById(quizId);
-    }
-
+  async getQuizById(id: string): Promise<Quiz | null> {
     try {
-      const params = {
-        filters: { id: { $eq: quizId } },
-        populate: {
-          questions: {
-            populate: {
-              options: {
-                fields: ['id', 'text', 'isCorrect']
-              }
-            },
-            sort: ['order:asc']
-          }
-        }
-      };
-      const res = await strapi.findMany<Quiz>('quizzes', params, { cache: 'no-store' });
-      if (res && res.data && res.data.length > 0) return res.data[0];
-      return getMockQuizById(quizId);
+      return (await strapi.findMany<Quiz>('quizzes', { filters: { id: { $eq: id } } })).data[0] || null;
     } catch {
-      return getMockQuizById(quizId);
+      return null;
     }
   }
 }
-
 export const lessonApi = new LessonApi();
