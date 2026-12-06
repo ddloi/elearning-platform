@@ -17,6 +17,12 @@ export default function CertificatesPage() {
   useEffect(() => {
     if (!user?.uid) return;
     let active = true;
+    queueMicrotask(() => {
+      if (active) {
+        setIsLoading(true);
+        setError('');
+      }
+    });
     getDocs(collection(db, 'users', user.uid, 'certificates')).then(snapshot => {
       if (active) setCertificates(snapshot.docs.map(doc => doc.data() as CertificateRecord).sort((a, b) => (b.issuedAt?.toMillis?.() ?? 0) - (a.issuedAt?.toMillis?.() ?? 0)));
     }).catch(() => { if (active) setError('Chưa thể tải chứng chỉ đã cấp. Vui lòng thử lại.'); }).finally(() => { if (active) setIsLoading(false); });

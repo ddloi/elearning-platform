@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { enrollmentService, type Enrollment, type CourseProgress } from '@/services/firebase/enrollment.service';
 import { coursesApi } from '@/services/api/courses.api';
 import type { Course } from '@/types';
@@ -29,6 +29,9 @@ export function useEnrollments() {
     data: [],
     error: null,
   });
+
+  const [refreshTick, setRefreshTick] = useState(0);
+  const refetch = useCallback(() => setRefreshTick(t => t + 1), []);
 
   useEffect(() => {
     if (!uid) return;
@@ -90,11 +93,12 @@ export function useEnrollments() {
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, refreshTick]);
 
   return {
     data: uid && state.loadedUid === uid ? state.data : [],
     isLoading: Boolean(uid) && state.loadedUid !== uid,
     error: uid && state.loadedUid === uid ? state.error : null,
+    refetch,
   };
 }

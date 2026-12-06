@@ -35,19 +35,23 @@ function EnrolledCourseCard({ item, onReset }: { item: EnrolledCourseWithProgres
 }
 
 export default function MyCoursesPage() {
-  const { data, isLoading, error } = useEnrollments();
+  const { data, isLoading, error, refetch } = useEnrollments();
   const { user } = useAuthStore();
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('all');
   const [resetIds, setResetIds] = useState<string[]>([]);
   const courses = data.map(item => resetIds.includes(item.enrollment.courseId) ? { ...item, progress: null, progressPercent: 0, completedLessonCount: 0 } : item);
   const counts = { all: courses.length, new: courses.filter(i => i.progressPercent === 0).length, active: courses.filter(i => i.progressPercent > 0 && i.progressPercent < 100).length, done: courses.filter(i => i.progressPercent === 100).length };
-  const filtered = courses.filter(item => !item.course || item.course.title.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi'))).filter(item => tab === 'all' || (tab === 'new' && item.progressPercent === 0) || (tab === 'active' && item.progressPercent > 0 && item.progressPercent < 100) || (tab === 'done' && item.progressPercent === 100));
+  const query = search.trim().toLocaleLowerCase('vi');
+  const filtered = courses
+    .filter(item => !query || Boolean(item.course && item.course.title.toLocaleLowerCase('vi').includes(query)))
+    .filter(item => tab === 'all' || (tab === 'new' && item.progressPercent === 0) || (tab === 'active' && item.progressPercent > 0 && item.progressPercent < 100) || (tab === 'done' && item.progressPercent === 100));
   async function handleReset(id: string) {
     if (!user?.uid) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     const item = data.find(entry => entry.enrollment.courseId === id);
     await enrollmentService.resetCourseProgress(user.uid, id, { isDemo: item?.course?.isDemo });
     setResetIds(previous => [...previous, id]);
+    refetch();
   }
   return <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Khóa học của tôi</h1><p className="mt-2 text-sm text-muted-foreground">Mỗi bài học là một bước gần hơn tới mục tiêu của bạn.</p></div><Link href="/courses" className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-sm font-semibold hover:text-primary">Tìm khóa học mới</Link></div>
     <div className="relative max-w-lg"><Search className="pointer-events-none absolute left-4 top-3.5 size-5 text-muted-foreground" /><Input aria-label="Tìm trong khóa học của tôi" placeholder="Tìm khóa học bạn đã đăng ký…" value={search} onChange={e => setSearch(e.target.value)} className="h-12 rounded-xl bg-background pl-12 pr-12" />{search && <button type="button" onClick={() => setSearch('')} aria-label="Xóa từ khóa" className="absolute right-0 top-0 flex size-12 items-center justify-center text-muted-foreground"><X className="size-4" /></button>}</div>

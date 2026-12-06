@@ -1,13 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Search, X } from "lucide-react";
 import { useCourseStore } from "@/stores/course-store";
 import { DIFFICULTY_OPTIONS, SORT_OPTIONS } from "@/lib/constants";
 import type { CourseDifficulty } from "@/types";
 import { useQuery } from "@tanstack/react-query";
 import { coursesApi } from "@/services/api/courses.api";
+import { useDebounce } from "@/hooks/use-debounce";
 
-export function CourseFilters() {
+export function CourseFilters({ onReset }: { onReset?: () => void }) {
   const {
     filters,
     setSearch,
@@ -16,11 +18,23 @@ export function CourseFilters() {
     setSort,
     resetFilters,
   } = useCourseStore();
+  const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
+  const searchInput = draft && draft.base === filters.search ? draft.value : filters.search;
+  const debouncedSearch = useDebounce(searchInput, 250);
+
+  useEffect(() => {
+    if (debouncedSearch !== filters.search) {
+      setSearch(debouncedSearch);
+    }
+  }, [debouncedSearch, filters.search, setSearch]);
+
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: () => coursesApi.getCategories(),
   });
+  const handleReset = onReset ?? resetFilters;
   const hasFilters = Boolean(
+    searchInput ||
     filters.search ||
     filters.category ||
     filters.difficulty ||
@@ -47,8 +61,8 @@ export function CourseFilters() {
               id="course-search"
               type="search"
               placeholder="Tên khóa học, kỹ năng..."
-              value={filters.search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setDraft({ base: filters.search, value: e.target.value })}
               className={selectClass + " pl-9"}
             />
           </div>
@@ -68,7 +82,7 @@ export function CourseFilters() {
           >
             <option value="">Tất cả chủ đề</option>
             {categories.map((category) => (
-              <option key={category.id} value={category.slug}>
+              <option key={category.slug} value={category.slug}>
                 {category.name}
               </option>
             ))}
@@ -132,7 +146,11 @@ export function CourseFilters() {
       </div>
       {hasFilters && (
         <button
-          onClick={resetFilters}
+          type="button"
+          onClick={() => {
+            setDraft(null);
+            handleReset();
+          }}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-primary/5"
         >
           <X className="size-4" /> Xóa tất cả bộ lọc

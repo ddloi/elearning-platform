@@ -1,19 +1,20 @@
 'use client';
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
-import { Card } from '@/components/ui/card';
 import { AlertCircle } from 'lucide-react';
 
 interface VideoPlayerProps {
   videoUrl: string | null;
   /** Vị trí (giây) cần resume — đọc từ localStorage bởi component cha */
   savedTime?: number;
+  /** Cho phép tua tự do (ví dụ bài đã hoàn thành hoặc giảng viên xem trước) */
+  allowFreeSeek?: boolean;
   /** Callback để cha lưu vị trí vào localStorage */
   onTimeUpdate?: (currentTime: number, duration: number) => void;
   onComplete?: () => void;
+  onError?: () => void;
 }
 
-const ANTI_SKIP_BUFFER = 1.5;
 const COMPLETION_THRESHOLD = 0.95;
 const SAVE_INTERVAL_MS = 1_000;
 
@@ -24,7 +25,7 @@ const SAVE_INTERVAL_MS = 1_000;
 function seekTo(video: HTMLVideoElement, targetTime: number): boolean {
   if (targetTime <= 0) return false;
   if (video.readyState < 1) return false; // metadata chưa load
-  const clampedTime = Math.min(targetTime, video.duration - 0.5);
+  const clampedTime = Math.min(targetTime, Math.max(0, video.duration - 0.5));
   if (clampedTime <= 0) return false;
   video.currentTime = clampedTime;
   return true;
@@ -34,30 +35,23 @@ export function VideoPlayer(props: VideoPlayerProps) {
   return <VideoPlayerInner key={props.videoUrl || 'none'} {...props} />;
 }
 
-function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }: VideoPlayerProps) {
+function VideoPlayerInner({ videoUrl, savedTime = 0, allowFreeSeek = false, onTimeUpdate, onComplete, onError }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const maxTimeWatchedRef = useRef(0);
+  const lastTickAtRef = useRef(0);
   const [hasError, setHasError] = useState(false);
   const hasTriggeredComplete = useRef(false);
   const lastSaveAt = useRef(0);
-  // Lưu savedTime mới nhất để handleLoadedMetadata luôn dùng giá trị hiện hành
   const savedTimeRef = useRef(savedTime);
 
-  // Đồng bộ ref với prop mỗi khi savedTime thay đổi
   useEffect(() => {
     savedTimeRef.current = savedTime;
   }, [savedTime]);
 
-  /**
-   * FIX RACE CONDITION:
-   * Nếu savedTime thay đổi từ 0 → có giá trị (user load xong sau metadata),
-   * và video đã sẵn sàng (readyState >= 1), thì seek ngay lập tức.
-   */
   useEffect(() => {
     if (savedTime <= 0) return;
     const video = videoRef.current;
     if (!video) return;
-    // Chỉ seek nếu video đang ở gần đầu (tức là chưa resume trước đó)
     if (video.currentTime < savedTime * 0.5) {
       const didSeek = seekTo(video, savedTime);
       if (didSeek) {
@@ -66,10 +60,6 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }:
     }
   }, [savedTime]);
 
-  /**
-   * Khi metadata load xong → thử seek đến savedTimeRef.current.
-   * Dùng ref để luôn đọc giá trị mới nhất của savedTime dù closure cũ.
-   */
   const handleLoadedMetadata = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -80,14 +70,12 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }:
     }
   }, []);
 
-  /** Lưu ngay lập tức, không throttle */
   const saveNow = useCallback(() => {
     const video = videoRef.current;
     if (!video || !onTimeUpdate || video.currentTime <= 0) return;
     onTimeUpdate(video.currentTime, video.duration || 0);
   }, [onTimeUpdate]);
 
-  /** Lắng nghe sự kiện rời trang để lưu progress kịp thời */
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') saveNow();
@@ -99,7 +87,6 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }:
     window.addEventListener('pagehide', handleUnload);
 
     return () => {
-      // Lưu lần cuối khi unmount (navigate sang bài khác)
       saveNow();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('beforeunload', handleUnload);
@@ -111,42 +98,49 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }:
     const video = videoRef.current;
     if (!video || hasError) return;
 
+    const now = Date.now();
+    const rate = video.playbackRate || 1;
+    const elapsedSec = lastTickAtRef.current > 0 ? (now - lastTickAtRef.current) / 1000 : 0;
+    lastTickAtRef.current = now;
+
+    // Account for natural elapsed playback across throttled background tabs or >1x playback speeds
+    if (!allowFreeSeek && !video.paused && elapsedSec > 0 && elapsedSec < 300) {
+      maxTimeWatchedRef.current = Math.max(maxTimeWatchedRef.current, video.currentTime);
+    }
+
     const currentTime = video.currentTime;
     const duration = video.duration;
+    const allowedAhead = Math.max(2.5, rate * 2.5);
 
-    // Anti-skip
-    if (currentTime > maxTimeWatchedRef.current + ANTI_SKIP_BUFFER) {
+    if (!allowFreeSeek && currentTime > maxTimeWatchedRef.current + allowedAhead) {
       video.currentTime = maxTimeWatchedRef.current;
       return;
     }
 
     maxTimeWatchedRef.current = Math.max(maxTimeWatchedRef.current, currentTime);
 
-    // Throttled save
-    const now = Date.now();
     if (onTimeUpdate && now - lastSaveAt.current >= SAVE_INTERVAL_MS) {
       lastSaveAt.current = now;
       onTimeUpdate(currentTime, duration);
     }
 
-    // Kiểm tra hoàn thành
     if (duration > 0 && !hasTriggeredComplete.current) {
       if (currentTime / duration >= COMPLETION_THRESHOLD) {
         hasTriggeredComplete.current = true;
         onComplete?.();
       }
     }
-  }, [hasError, onTimeUpdate, onComplete]);
+  }, [allowFreeSeek, hasError, onTimeUpdate, onComplete]);
 
   const handleSeeking = useCallback(() => {
     const video = videoRef.current;
-    if (!video || hasError) return;
-    if (video.currentTime > maxTimeWatchedRef.current + ANTI_SKIP_BUFFER) {
+    if (!video || hasError || allowFreeSeek) return;
+    const allowedAhead = Math.max(2.5, (video.playbackRate || 1) * 2.5);
+    if (video.currentTime > maxTimeWatchedRef.current + allowedAhead) {
       video.currentTime = maxTimeWatchedRef.current;
     }
-  }, [hasError]);
+  }, [allowFreeSeek, hasError]);
 
-  /** Lưu ngay khi người dùng tạm dừng */
   const handlePause = useCallback(() => {
     saveNow();
   }, [saveNow]);
@@ -162,12 +156,15 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }:
     }
   }, [onTimeUpdate, onComplete]);
 
-  const handleError = useCallback(() => setHasError(true), []);
+  const handleError = useCallback(() => {
+    setHasError(true);
+    onError?.();
+  }, [onError]);
 
   if (!videoUrl) return null;
 
   return (
-    <Card className="overflow-hidden border-border/50 shadow-sm bg-black w-full aspect-video rounded-xl relative group flex items-center justify-center">
+    <div className="overflow-hidden bg-black w-full aspect-video relative group flex items-center justify-center">
       {hasError ? (
         <div role="alert" className="flex flex-col items-center justify-center p-6 text-center text-white">
           <AlertCircle className="w-12 h-12 mb-4 opacity-80" />
@@ -197,6 +194,6 @@ function VideoPlayerInner({ videoUrl, savedTime = 0, onTimeUpdate, onComplete }:
           Trình duyệt của bạn không hỗ trợ thẻ video.
         </video>
       )}
-    </Card>
+    </div>
   );
 }

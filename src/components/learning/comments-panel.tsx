@@ -34,6 +34,7 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [retry, setRetry] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [likingIds, setLikingIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -105,11 +106,15 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
       setError('Vui lòng đăng nhập để thích bình luận.');
       return;
     }
+    if (likingIds.includes(comment.id)) return;
+    setLikingIds(prev => [...prev, comment.id]);
     const isLiked = comment.likedBy?.includes(user.uid);
     try {
       await commentsService.toggleLikeComment(comment.id, user.uid, isLiked);
     } catch {
       setError('Chưa cập nhật được lượt thích. Vui lòng thử lại.');
+    } finally {
+      setLikingIds(prev => prev.filter(id => id !== comment.id));
     }
   };
 
@@ -152,7 +157,6 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
 
       <div className="flex-1 p-4 space-y-6 overflow-y-auto">
         {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-        {deletingId && <div className="rounded-xl border border-border bg-muted p-3"><p className="text-sm">Xóa bình luận này?</p><div className="mt-2 flex gap-2"><Button type="button" size="sm" variant="destructive" disabled={isSubmitting} onClick={() => handleDelete(deletingId)}>Xóa bình luận</Button><Button type="button" size="sm" variant="ghost" disabled={isSubmitting} onClick={() => setDeletingId(null)}>Giữ lại</Button></div></div>}
         {loadState === 'loading' && <p role="status" className="py-8 text-center text-sm text-muted-foreground">Đang tải bình luận...</p>}
         {loadState === 'error' && <div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm"><p>Chưa tải được bình luận. Bản nháp của bạn vẫn được giữ lại.</p><Button type="button" variant="outline" className="mt-3" onClick={() => { setLoadState('loading'); setRetry(value => value + 1); }}>Thử tải lại</Button></div>}
         {loadState === 'ready' && parentComments.length === 0 ? (
@@ -189,7 +193,10 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
                   </div>
                   
                   <div className="flex items-center gap-4 mt-1.5 ml-2">
-                    <button 
+                    <button
+                      type="button"
+                      disabled={likingIds.includes(comment.id)}
+                      aria-pressed={Boolean(user && comment.likedBy?.includes(user.uid))}
                       onClick={() => handleToggleLike(comment)}
                       className={`flex items-center gap-1 text-xs transition-colors font-medium ${comment.likedBy?.includes(user?.uid || '') ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}
                     >
@@ -197,6 +204,7 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
                       {comment.likes > 0 && comment.likes} Thích
                     </button>
                     <button 
+                      type="button"
                       disabled={isSubmitting || !draftReady}
                       onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
                       className="text-xs text-muted-foreground hover:text-primary transition-colors font-medium"
@@ -204,6 +212,16 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
                       Phản hồi
                     </button>
                   </div>
+
+                  {deletingId === comment.id && (
+                    <div className="mt-2 rounded-xl border border-border bg-muted p-3">
+                      <p className="text-xs font-medium">Xóa bình luận này?</p>
+                      <div className="mt-2 flex gap-2">
+                        <Button type="button" size="sm" variant="destructive" disabled={isSubmitting} onClick={() => handleDelete(comment.id)}>Xóa bình luận</Button>
+                        <Button type="button" size="sm" variant="ghost" disabled={isSubmitting} onClick={() => setDeletingId(null)}>Giữ lại</Button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Reply Form */}
                   {replyingTo === comment.id && (
@@ -256,7 +274,10 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
                           )}
                         </div>
                         <div className="flex items-center gap-4 mt-1.5 ml-1">
-                          <button 
+                          <button
+                            type="button"
+                            disabled={likingIds.includes(reply.id)}
+                            aria-pressed={Boolean(user && reply.likedBy?.includes(user.uid))}
                             aria-label="Thích câu trả lời"
                             onClick={() => handleToggleLike(reply)}
                             className={`flex items-center gap-1 text-[11px] transition-colors font-medium ${reply.likedBy?.includes(user?.uid || '') ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}
@@ -265,6 +286,15 @@ function CommentsPanelContent({ lessonId, courseId, courseTitle, instructorName 
                             {reply.likes > 0 && reply.likes}
                           </button>
                         </div>
+                        {deletingId === reply.id && (
+                          <div className="mt-2 rounded-xl border border-border bg-muted p-2.5">
+                            <p className="text-xs font-medium">Xóa câu trả lời này?</p>
+                            <div className="mt-2 flex gap-2">
+                              <Button type="button" size="sm" variant="destructive" disabled={isSubmitting} onClick={() => handleDelete(reply.id)}>Xóa</Button>
+                              <Button type="button" size="sm" variant="ghost" disabled={isSubmitting} onClick={() => setDeletingId(null)}>Giữ lại</Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}

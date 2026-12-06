@@ -92,7 +92,7 @@ export default function InstructorCommentsPage() {
         <div className="space-y-3">
           <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Chờ trả lời</h2>
           {pending.map(comment => (
-            <Card key={comment.id} className="p-4 border-border/50 shadow-sm border-l-4 border-l-warning">
+            <Card key={comment.id} className="p-4 border-warning/40 bg-warning/[0.04] shadow-sm">
               <div className="flex items-start gap-3">
                 <Avatar className="h-9 w-9 flex-shrink-0">
                   <AvatarImage src={comment.userAvatar || undefined} />

@@ -3863,11 +3863,28 @@ export function getMockLessonBySlug(slug: string): Lesson | null {
 }
 
 
-/** Keep one published/latest record per slug before filtering or pagination. */
+/** Keep one published/latest record with real lessons per slug before filtering or pagination. */
 function uniqueCourses(): Course[] {
-  const sorted = [...MOCK_COURSES].sort((a, b) => Number(Boolean(b.publishedAt)) - Number(Boolean(a.publishedAt)) || new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+  const sorted = [...MOCK_COURSES]
+    .filter(c => Array.isArray(c.lessons) && c.lessons.length > 0)
+    .sort((a, b) => Number(Boolean(b.publishedAt)) - Number(Boolean(a.publishedAt)) || new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
   return [...new Map(sorted.map(c => [c.slug, c] as const).reverse()).values()];
 }
 export function getMockCategories(): Category[] {
-  return [...new Map(MOCK_CATEGORIES.map(c => [c.slug, c])).values()];
+  const counts = new Map<string, number>();
+  for (const course of uniqueCourses()) {
+    const slug = course.category?.slug;
+    if (slug) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  }
+  const bySlug = [...new Map(MOCK_CATEGORIES.map(c => [c.slug, c])).values()]
+    .sort((a, b) => (counts.get(b.slug) ?? 0) - (counts.get(a.slug) ?? 0));
+  const byName = new Map<string, Category>();
+  for (const cat of bySlug) {
+    const key = cat.name.trim().toLowerCase();
+    const count = counts.get(cat.slug) ?? 0;
+    if (!byName.has(key) && count > 0) {
+      byName.set(key, { ...cat, courseCount: count });
+    }
+  }
+  return [...byName.values()];
 }

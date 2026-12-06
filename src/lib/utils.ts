@@ -14,8 +14,11 @@ export function formatPrice(price: number) {
 }
 
 export function formatDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  return `${hours}h${minutes % 60 > 0 ? ` ${minutes % 60}m` : ''}`;
+  const safeMinutes = Math.max(0, Math.round(minutes || 0));
+  const hours = Math.floor(safeMinutes / 60);
+  const rem = safeMinutes % 60;
+  if (hours === 0) return `${safeMinutes} phút`;
+  return `${hours}h${rem > 0 ? ` ${rem}m` : ''}`;
 }
 
 const COURSE_IMAGES: Record<string, string> = {

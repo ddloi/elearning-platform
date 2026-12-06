@@ -38,6 +38,7 @@ export function LessonViewClient({
   const [isMarking, setIsMarking] = useState(false);
   const [isInitialLoaded, setIsInitialLoaded] = useState(false);
   const [videoFinishedLessonId, setVideoFinishedLessonId] = useState<string | null>(null);
+  const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [savedTime, setSavedTime] = useState(0);
   const [progressError, setProgressError] = useState<string | null>(null);
   // Trạng thái thông báo khóa học bị xóa
@@ -50,10 +51,10 @@ export function LessonViewClient({
 
   // --- Polling kiểm tra khóa học còn tồn tại (30 giây / lần) ---
   useEffect(() => {
-    // Chạy ngay sau 30s rồi lặp lại
+    if (course.isDemo) return;
     pollingRef.current = setInterval(async () => {
       try {
-        const res = await fetch(`/api/course-exists?slug=${course.slug}`);
+        const res = await fetch(`/api/course-exists?slug=${encodeURIComponent(course.slug)}`);
         if (!res.ok) return;
         const data = await res.json();
         if (data.exists === false) {
@@ -68,7 +69,7 @@ export function LessonViewClient({
     return () => {
       if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, [course.slug]);
+  }, [course.slug, course.isDemo]);
 
   // --- Đếm ngược 5 giây rồi redirect khi khóa học bị xóa ---
   useEffect(() => {
@@ -120,7 +121,10 @@ export function LessonViewClient({
     setProgressError(null);
     setIsMarking(true);
     try {
-      await enrollmentService.markLessonCompleted(user.uid, course.slug, lessonId, { isDemo: course.isDemo });
+      await enrollmentService.markLessonCompleted(user.uid, course.slug, lessonId, {
+        isDemo: course.isDemo,
+        nextLessonSlug: nextLesson?.slug,
+      });
       if (!isCurrentCompleted) {
         setCompletedLessons(prev => [...prev, currentLesson.slug]);
       }
@@ -200,12 +204,12 @@ export function LessonViewClient({
         {/* Top bar */}
         <div className="h-14 border-b border-border bg-card flex items-center px-4 md:px-6 justify-between shrink-0">
           <Link
-            href="/my-courses"
-            aria-label="Về khóa học của tôi"
+            href={user ? '/my-courses' : `/courses/${course.slug}`}
+            aria-label={user ? 'Về khóa học của tôi' : 'Về trang khóa học'}
             className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-              <span className="hidden md:inline">Khóa học của tôi</span>
+            <span className="hidden md:inline">{user ? 'Khóa học của tôi' : 'Về trang khóa học'}</span>
           </Link>
 
           <h1 className="font-semibold text-foreground line-clamp-1 max-w-[50%] text-sm md:text-base">
@@ -236,8 +240,10 @@ export function LessonViewClient({
             <VideoPlayer
               videoUrl={videoUrl}
               savedTime={savedTime}
+              allowFreeSeek={isCurrentCompleted || isAuthor}
               onTimeUpdate={handleVideoTimeUpdate}
               onComplete={handleVideoComplete}
+              onError={() => setVideoLoadFailed(true)}
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center bg-surface-lilac text-ink-lilac gap-4">
@@ -276,7 +282,7 @@ export function LessonViewClient({
           </div>
 
           <div
-            className="prose prose-neutral dark:prose-invert max-w-none mb-10 prose-headings:font-bold prose-a:text-primary hover:prose-a:text-primary/80 prose-img:rounded-lg"
+            className="lesson-prose mb-10"
             dangerouslySetInnerHTML={{
               __html: currentLesson.content || '<p class="text-muted-foreground italic">Chưa có mô tả cho bài học này.</p>',
             }}
@@ -326,30 +332,31 @@ export function LessonViewClient({
               </Link>
             ) : <div />}
 
-            <div className="flex gap-3 w-full sm:w-auto">
-              {/* Only show Hoàn thành button if they want to manually mark it, but we auto-mark it now. We can keep it as a fallback, but disable it if video is not completed */}
+            <div className="flex flex-wrap gap-3 w-full sm:w-auto">
+              {/* Manual completion fallback when video completes, fails to load, or lesson is article-only */}
               {!isCurrentCompleted && isInitialLoaded && !isAuthor && lessonId && (
                 <Button
                   onClick={handleMarkComplete}
-                  disabled={!user || isMarking || (!isVideoCompleted && !!videoUrl)}
+                  disabled={!user || isMarking || (!isVideoCompleted && !!videoUrl && !videoLoadFailed)}
                   variant="outline"
                   className="flex-1 sm:flex-none gap-2 h-11 px-5 rounded-lg border-success/50 text-success hover:bg-success/10 transition-colors"
                 >
                   <CheckCircle className="w-4 h-4" />
-                  {isMarking ? 'Đang lưu...' : (!isVideoCompleted && !!videoUrl) ? 'Đang xem...' : 'Hoàn thành'}
+                  {isMarking ? 'Đang lưu...' : (!isVideoCompleted && !!videoUrl && !videoLoadFailed) ? 'Đang xem...' : 'Hoàn thành'}
                 </Button>
               )}
 
-              {currentLesson.quiz ? (
-                <Link href={`/quiz/${currentLesson.quiz.documentId || currentLesson.quiz.id}?courseSlug=${course.slug}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2 bg-warning text-warning-foreground hover:bg-warning/90' })}>
+              {currentLesson.quiz && (
+                <Link href={`/quiz/${currentLesson.quiz.documentId || currentLesson.quiz.id}?courseSlug=${encodeURIComponent(course.slug)}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2 bg-warning text-warning-foreground hover:bg-warning/90' })}>
                   <HelpCircle className="w-4 h-4" />Bài kiểm tra
                 </Link>
-              ) : nextLesson ? (
+              )}
+              {nextLesson ? (
                 <Link href={`/learn/${course.slug}/${nextLesson.slug}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2' })}>
                   Bài tiếp theo<ArrowRight className="w-4 h-4" />
                 </Link>
               ) : (
-                <Link href={`/certificates/${course.slug}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2 bg-success text-success-foreground hover:bg-success/90' })}>
+                <Link href={`/certificates/${encodeURIComponent(course.slug)}`} className={buttonVariants({ className: 'flex-1 sm:flex-none gap-2 bg-success text-success-foreground hover:bg-success/90' })}>
                   <CheckCircle className="w-4 h-4" />Xem điều kiện hoàn thành
                 </Link>
               )}

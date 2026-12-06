@@ -6,12 +6,13 @@ interface CourseGridProps {
   courses: CourseCardType[];
   isLoading?: boolean;
   skeletonCount?: number;
+  onReset?: () => void;
 }
 
 /**
  * Khung lưới (Grid) dùng để dàn trang hiển thị nhiều CourseCard cùng lúc.
  */
-export function CourseGrid({ courses, isLoading, skeletonCount = 8 }: CourseGridProps) {
+export function CourseGrid({ courses, isLoading, skeletonCount = 8, onReset }: CourseGridProps) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -45,6 +46,15 @@ export function CourseGrid({ courses, isLoading, skeletonCount = 8 }: CourseGrid
         <p className="text-muted-foreground max-w-md">
           Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm để tìm thấy khóa học bạn mong muốn.
         </p>
+        {onReset && (
+          <button
+            type="button"
+            onClick={onReset}
+            className="mt-5 min-h-11 rounded-xl bg-primary px-6 font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            Xem tất cả khóa học
+          </button>
+        )}
       </div>
     );
   }

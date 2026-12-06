@@ -1,5 +1,9 @@
+"use client";
+
+import { useState } from "react";
 import { Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 
 interface ReviewItem {
   id: number;
@@ -46,7 +50,8 @@ export function ReviewSection({
   averageRating = 0,
   totalReviews = 0,
 }: ReviewSectionProps) {
-  const displayReviews = reviews.slice(0, 5);
+  const [showAll, setShowAll] = useState(false);
+  const displayReviews = showAll ? reviews : reviews.slice(0, 5);
   const avg =
     averageRating ||
     (reviews.length > 0
@@ -137,9 +142,9 @@ export function ReviewSection({
 
               <div className="flex-1 space-y-2">
                 <div>
-                  <h4 className="font-semibold text-foreground">
+                  <h3 className="font-semibold text-foreground">
                     {review.userName || "Học viên ẩn danh"}
-                  </h4>
+                  </h3>
                   <div className="flex items-center gap-2 mt-1">
                     <div className="flex">
                       {[1, 2, 3, 4, 5].map((star) => (
@@ -163,6 +168,16 @@ export function ReviewSection({
             </div>
           </div>
         ))}
+        {reviews.length > 5 && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="min-h-11 rounded-xl"
+          >
+            {showAll ? "Thu gọn đánh giá" : `Xem thêm ${reviews.length - 5} đánh giá`}
+          </Button>
+        )}
       </div>
     </div>
   );

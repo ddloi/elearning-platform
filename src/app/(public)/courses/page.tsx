@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BookOpen, RefreshCw } from "lucide-react";
 import { CourseFilters } from "@/components/course/course-filters";
 import { CourseGrid } from "@/components/course/course-grid";
@@ -11,15 +11,25 @@ import { useCourses } from "@/hooks/use-courses";
 import type { CourseQueryParams } from "@/types";
 
 function CoursesContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { filters, setCategory, setSearch, setPage, resetFilters } =
     useCourseStore();
   const categoryParam = searchParams.get("category") || "";
   const queryParam = searchParams.get("search") || "";
   useEffect(() => {
-    setCategory(categoryParam);
-    setSearch(queryParam);
-  }, [categoryParam, queryParam, setCategory, setSearch]);
+    resetFilters();
+    if (categoryParam) setCategory(categoryParam);
+    if (queryParam) setSearch(queryParam);
+  }, [categoryParam, queryParam, setCategory, setSearch, resetFilters]);
+
+  const handleResetFilters = useCallback(() => {
+    resetFilters();
+    if (categoryParam || queryParam) {
+      router.replace("/courses", { scroll: false });
+    }
+  }, [resetFilters, categoryParam, queryParam, router]);
+
   const { data, isLoading, isFetching, isError, refetch } = useCourses({
     page: filters.page,
     pageSize: 12,
@@ -45,7 +55,7 @@ function CoursesContent() {
         </div>
       </section>
       <div className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <CourseFilters />
+        <CourseFilters onReset={handleResetFilters} />
         {data?.meta.source === "demo" && (
           <p
             role="status"
@@ -93,17 +103,8 @@ function CoursesContent() {
             courses={data?.data || []}
             isLoading={isLoading}
             skeletonCount={12}
+            onReset={handleResetFilters}
           />
-        )}
-        {!isLoading && !isError && data?.data.length === 0 && (
-          <div className="text-center">
-            <button
-              onClick={resetFilters}
-              className="min-h-11 rounded-xl bg-primary px-6 font-semibold text-primary-foreground"
-            >
-              Xem tất cả khóa học
-            </button>
-          </div>
         )}
         {data?.meta.pagination && data.meta.pagination.pageCount > 1 && (
           <Pagination

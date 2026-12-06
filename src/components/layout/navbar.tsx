@@ -41,6 +41,8 @@ export function Navbar() {
         ? "/instructor"
         : "/dashboard";
   const dark = resolvedTheme === "dark";
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
   const themeToggle = (
     <Button
       variant="ghost"
@@ -48,7 +50,9 @@ export function Navbar() {
       onClick={() => setTheme(dark ? "light" : "dark")}
       className="size-11 rounded-xl"
       aria-label={
-        dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"
+        mounted && dark
+          ? "Chuyển sang giao diện sáng"
+          : "Chuyển sang giao diện tối"
       }
     >
       {mounted && dark ? (
@@ -79,14 +83,10 @@ export function Navbar() {
             <Link
               key={link.href}
               href={link.href}
-              aria-current={pathname === link.href ? "page" : undefined}
+              aria-current={isActive(link.href) ? "page" : undefined}
               className={cn(
                 "rounded-xl px-4 py-3 text-sm font-semibold transition-colors",
-                (
-                  link.href === "/"
-                    ? pathname === "/"
-                    : pathname.startsWith(link.href)
-                )
+                isActive(link.href)
                   ? "bg-primary/8 text-primary"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
@@ -149,10 +149,10 @@ export function Navbar() {
                     key={link.href}
                     href={link.href}
                     onClick={() => setMobileOpen(false)}
-                    aria-current={pathname === link.href ? "page" : undefined}
+                    aria-current={isActive(link.href) ? "page" : undefined}
                     className={cn(
                       "rounded-xl px-4 py-3 font-medium",
-                      pathname === link.href
+                      isActive(link.href)
                         ? "bg-primary/10 text-primary"
                         : "hover:bg-muted",
                     )}

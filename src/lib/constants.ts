@@ -17,7 +17,7 @@ export const DASHBOARD_NAV = [
   { href: '/dashboard', label: 'Góc học tập', icon: 'LayoutDashboard' },
   { href: '/my-courses', label: 'Khóa học của tôi', icon: 'BookOpen' },
   { href: '/certificates', label: 'Chứng chỉ', icon: 'Award' },
-  { href: '/wishlist', label: 'Yêu thích', icon: 'Heart' },
+  { href: '/my-courses?tab=favorites', label: 'Yêu thích', icon: 'Heart' },
   { href: '/leaderboard', label: 'Bảng xếp hạng', icon: 'Trophy' },
   { href: '/profile', label: 'Hồ sơ cá nhân', icon: 'User' },
 ] as const;

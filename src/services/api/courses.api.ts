@@ -23,8 +23,17 @@ function shouldBypassStrapi(): boolean {
 
 class CoursesApi {
   async getCourses(params: CourseQueryParams): Promise<StrapiResponse<CourseCard[]>> {
+    const toDemoResponse = () => {
+      const mock = getMockCourses(params);
+      return {
+        ...mock,
+        data: mock.data.map(c => ({ ...c, isDemo: true })),
+        meta: { ...mock.meta, source: 'demo' as const },
+      };
+    };
+
     if (shouldBypassStrapi()) {
-      return { ...getMockCourses(params), data: getMockCourses(params).data.map(c => ({ ...c, isDemo: true })), meta: { ...getMockCourses(params).meta, source: 'demo' } };
+      return toDemoResponse();
     }
 
     try {
@@ -64,9 +73,9 @@ class CoursesApi {
       if (res && res.data) {
         return { ...res, meta: { ...res.meta, source: 'live' } };
       }
-      return { ...getMockCourses(params), data: getMockCourses(params).data.map(c => ({ ...c, isDemo: true })), meta: { ...getMockCourses(params).meta, source: 'demo' } };
+      return toDemoResponse();
     } catch {
-      return { ...getMockCourses(params), data: getMockCourses(params).data.map(c => ({ ...c, isDemo: true })), meta: { ...getMockCourses(params).meta, source: 'demo' } };
+      return toDemoResponse();
     }
   }
 

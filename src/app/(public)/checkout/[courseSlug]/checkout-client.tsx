@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useAuthStore } from '@/stores/auth-store';
 import { enrollmentService } from '@/services/firebase/enrollment.service';
@@ -18,9 +19,22 @@ interface CheckoutClientProps {
 
 export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientProps) {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, initialized } = useAuthStore();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const sortedLessons = useMemo(
+    () => [...(course.lessons || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    [course.lessons]
+  );
+  const firstLesson = sortedLessons[0];
+  const learnTarget = firstLesson ? `/learn/${course.slug}/${firstLesson.slug}` : `/learn/${course.slug}`;
+
+  const { data: isAlreadyEnrolled = false } = useQuery({
+    queryKey: ['course-enrollment', user?.uid, course.slug],
+    queryFn: () => enrollmentService.checkEnrollment(user!.uid, course.slug),
+    enabled: Boolean(user?.uid),
+  });
 
   const formatPrice = (price: number) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -29,7 +43,11 @@ export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientPr
 
   const handleCheckout = async () => {
     if (!user) {
-      router.push('/login?redirect=/checkout/' + course.slug);
+      router.push(`/login?redirect=${encodeURIComponent(`/checkout/${course.slug}`)}`);
+      return;
+    }
+    if (isAlreadyEnrolled) {
+      router.push(learnTarget);
       return;
     }
     if (!canEnroll) return;
@@ -37,11 +55,7 @@ export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientPr
     setError(null);
     try {
       await enrollmentService.enrollUser(user.uid, course.slug, { isDemo: course.isDemo });
-      if (course.lessons && course.lessons.length > 0) {
-        router.push(`/learn/${course.slug}/${course.lessons[0].slug}`);
-      } else {
-        router.push('/my-courses');
-      }
+      router.push(sortedLessons.length > 0 ? learnTarget : '/my-courses');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Có lỗi xảy ra khi ghi danh. Vui lòng thử lại!');
       setIsProcessing(false);
@@ -96,7 +110,9 @@ export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientPr
               <h2 className="text-sm font-semibold text-foreground uppercase tracking-wider mb-4">
                 Thông tin học viên
               </h2>
-              {user ? (
+              {!initialized ? (
+                <div className="h-16 rounded-lg bg-muted animate-pulse" aria-hidden="true" />
+              ) : user ? (
                 <div className="flex items-center gap-3 p-3 bg-muted/40 rounded-lg">
                   <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary font-bold text-base flex-shrink-0">
                     {user.displayName?.charAt(0) || user.email?.charAt(0) || 'U'}
@@ -145,10 +161,12 @@ export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientPr
 
               {/* Price breakdown */}
               <div className="space-y-2 text-sm mb-5">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Giá niêm yết</span>
-                  <span className="line-through">{formatPrice(course.originalPrice || course.price)}</span>
-                </div>
+                {course.originalPrice && course.originalPrice > course.price ? (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Giá niêm yết</span>
+                    <span className="line-through">{formatPrice(course.originalPrice)}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between font-medium text-foreground">
                   <span>Học phí</span>
                   <span>{course.isDemo ? 'Trải nghiệm' : course.price === 0 ? 'Miễn phí' : formatPrice(course.price)}</span>
@@ -165,15 +183,19 @@ export function CheckoutClient({ course, demoEnabled = false }: CheckoutClientPr
               <Button
                 className="w-full h-11 font-semibold rounded-lg"
                 onClick={handleCheckout}
-                disabled={isProcessing || !user || !canEnroll}
+                disabled={isProcessing || !initialized || (Boolean(user) && !isAlreadyEnrolled && !canEnroll)}
               >
                 {isProcessing ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                     Đang xử lý...
                   </>
+                ) : !initialized ? (
+                  'Đang kiểm tra tài khoản...'
                 ) : !user ? (
                   'Đăng nhập để ghi danh'
+                ) : isAlreadyEnrolled ? (
+                  'Vào học ngay'
                 ) : course.isDemo ? (
                   'Ghi danh trải nghiệm & Vào học'
                 ) : course.price === 0 ? (

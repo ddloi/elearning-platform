@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -21,18 +21,23 @@ import { useAuthStore } from "@/stores/auth-store";
 import { enrollmentService } from "@/services/firebase/enrollment.service";
 import { useFavoritesStore } from "@/stores/favorites-store";
 
+const subscribeHydration = () => () => {};
+
 export function StickySidebar({ course }: { course: Course }) {
   const router = useRouter();
   const { user } = useAuthStore();
+  const mounted = useSyncExternalStore(subscribeHydration, () => true, () => false);
   const { isFavorite, toggleFavorite } = useFavoritesStore();
-  const favorite = isFavorite(course.slug, user?.uid || "guest");
+  const favorite = mounted ? isFavorite(course.slug, user?.uid || "guest") : false;
   const [enrolling, setEnrolling] = useState(false);
   const [error, setError] = useState("");
+  const sortedLessons = useMemo(
+    () => [...(course.lessons || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+    [course.lessons]
+  );
   const firstFreeLesson =
-    course.lessons?.find((l) => l.isFree) ||
-    (course.isDemo && course.lessons && course.lessons.length > 0
-      ? course.lessons[0]
-      : undefined);
+    sortedLessons.find((l) => l.isFree) ||
+    (course.isDemo && sortedLessons.length > 0 ? sortedLessons[0] : undefined);
   const {
     data: enrolled = false,
     isLoading: loading,
@@ -57,7 +62,7 @@ export function StickySidebar({ course }: { course: Course }) {
       return;
     }
     if (enrolled) {
-      const firstLesson = course.lessons?.[0];
+      const firstLesson = sortedLessons[0];
       router.push(
         firstLesson
           ? `/learn/${course.slug}/${firstLesson.slug}`
@@ -72,7 +77,7 @@ export function StickySidebar({ course }: { course: Course }) {
     setEnrolling(true);
     try {
       await enrollmentService.enrollUser(user.uid, course.slug, { isDemo: course.isDemo });
-      const firstLesson = course.lessons?.[0];
+      const firstLesson = sortedLessons[0];
       router.push(
         firstLesson
           ? `/learn/${course.slug}/${firstLesson.slug}`

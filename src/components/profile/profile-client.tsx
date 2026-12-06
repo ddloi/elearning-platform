@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { PasswordInput } from '@/app/(public)/login/auth-frame';
 import { useAuthStore } from '@/stores/auth-store';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AvatarUpload } from '@/components/shared/avatar-upload';
@@ -57,8 +57,18 @@ export function ProfileClient() {
     return () => { active = false; };
   }, [user?.uid, user?.displayName]);
 
-  const handleUpdateAvatar = (url: string) => {
-    if (user) setUser({ ...user, avatarUrl: url });
+  const handleUpdateAvatar = async (url: string) => {
+    if (!user || !auth.currentUser) return;
+    setError('');
+    setSuccess('');
+    try {
+      await updateProfile(auth.currentUser, { photoURL: url });
+      await firestoreService.updateDocument('users', user.uid, { photoURL: url });
+      setUser({ ...user, avatarUrl: url });
+      setSuccess('Cập nhật ảnh đại diện thành công!');
+    } catch {
+      setError('Chưa lưu được ảnh đại diện vào hồ sơ. Vui lòng thử lại.');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -127,9 +137,12 @@ export function ProfileClient() {
         </p>
       </div>
 
-      <div className="flex border-b border-border overflow-x-auto">
+      <div role="tablist" aria-label="Quản lý tài khoản" className="flex border-b border-border overflow-x-auto">
         <button
-          aria-pressed={activeTab === 'profile'} onClick={() => setActiveTab('profile')}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'profile'}
+          onClick={() => setActiveTab('profile')}
           className={cn(
             'flex items-center gap-2 px-4 py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap',
             activeTab === 'profile'
@@ -141,7 +154,10 @@ export function ProfileClient() {
           Hồ sơ cá nhân
         </button>
         <button
-          aria-pressed={activeTab === 'transactions'} onClick={() => setActiveTab('transactions')}
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'transactions'}
+          onClick={() => setActiveTab('transactions')}
           className={cn(
             'flex items-center gap-2 px-4 py-3 border-b-2 font-medium text-sm transition-colors whitespace-nowrap',
             activeTab === 'transactions'
@@ -154,11 +170,10 @@ export function ProfileClient() {
         </button>
       </div>
 
-      {error && <div role="alert" className="text-sm text-destructive bg-destructive/10 px-4 py-3 rounded-xl border border-destructive/20">{error}</div>}
-      {success && <div role="status" className="text-sm text-success bg-success/10 px-4 py-3 rounded-xl border border-success/20">{success}</div>}
-
       {activeTab === 'profile' ? (
         <div className="space-y-6">
+        {error && <div role="alert" className="text-sm text-destructive bg-destructive/10 px-4 py-3 rounded-xl border border-destructive/20">{error}</div>}
+        {success && <div role="status" className="text-sm text-success bg-success/10 px-4 py-3 rounded-xl border border-success/20">{success}</div>}
         <Card className="border-border/50 shadow-sm">
           <CardHeader>
             <CardTitle>Ảnh đại diện</CardTitle>
@@ -300,8 +315,8 @@ export function ProfileClient() {
                 <div className="p-12 flex flex-col items-center text-center text-muted-foreground gap-3">
                   <ReceiptText className="w-12 h-12 opacity-20" />
                   <p>Bạn chưa đăng ký khóa học nào.</p>
-                  <Link href="/courses">
-                    <Button variant="outline" size="sm" className="mt-2 rounded-xl">Khám phá khóa học</Button>
+                  <Link href="/courses" className={buttonVariants({ variant: 'outline', size: 'sm', className: 'mt-2 rounded-xl min-h-10' })}>
+                    Khám phá khóa học
                   </Link>
                 </div>
               ) : (
@@ -322,17 +337,21 @@ export function ProfileClient() {
                         return dateB.getTime() - dateA.getTime();
                       }).map((item) => {
                         const date = parseFirestoreDate(item.enrollment.enrolledAt);
+                        const hasValidDate = date.getTime() > 0 && !Number.isNaN(date.getTime());
+                        const isCompleted = item.enrollment.status === 'completed';
                         return (
                           <tr key={item.enrollment.courseId} className="hover:bg-muted/10 transition-colors">
                             <td className="px-6 py-4 font-medium text-foreground">
                               {item.course?.title || `Khóa học chưa xác định (${item.enrollment.courseId})`}
                             </td>
                             <td className="px-6 py-4 text-muted-foreground">
-                              {date.toLocaleDateString('vi-VN')} {date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                              {hasValidDate
+                                ? `${date.toLocaleDateString('vi-VN')} ${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+                                : 'Chưa ghi nhận'}
                             </td>
                             <td className="px-6 py-4">
                               <span className="px-2.5 py-1 bg-success/10 text-success text-xs rounded-full font-medium">
-                                Đã đăng ký
+                                {isCompleted ? 'Hoàn thành' : 'Đã đăng ký'}
                               </span>
                             </td>
 

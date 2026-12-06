@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export function AddReviewForm({
   courseDocumentId: string;
   onSuccess?: () => void;
 }) {
+  const pathname = usePathname();
   const { user } = useAuthStore();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -27,7 +29,7 @@ export function AddReviewForm({
           Đã học khóa này? Đăng nhập để chia sẻ trải nghiệm của bạn.
         </p>
         <Link
-          href="/login"
+          href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
           className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
         >
           Đăng nhập

@@ -4,7 +4,7 @@ import { ArrowUpRight, Sparkles } from "lucide-react";
 export function CTASection() {
   return (
     <section className="px-4 pb-16 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-3xl bg-primary p-8 text-primary-foreground sm:p-12 md:flex-row md:items-center">
+      <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-3xl bg-[oklch(0.46_0.19_266)] p-8 text-white sm:p-12 md:flex-row md:items-center">
         <div>
           <Sparkles className="mb-5 size-7" aria-hidden="true" />
           <h2 className="max-w-xl text-3xl font-bold tracking-tight sm:text-4xl">
@@ -12,7 +12,7 @@ export function CTASection() {
             <br />
             có thể mở ra điều bất ngờ.
           </h2>
-          <p className="mt-4 text-primary-foreground/90">
+          <p className="mt-4 text-white/90">
             Bắt đầu bằng một chủ đề bạn thật sự yêu thích.
           </p>
         </div>
