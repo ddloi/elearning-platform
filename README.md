@@ -101,9 +101,10 @@
 
 ### Prerequisites
 - Node.js `>= 20.x`
-- npm or pnpm
-- A Firebase Project (with Authentication & Firestore enabled)
-- (Optional) Strapi CMS v4/v5 instance running locally or on cloud
+- npm
+- A Firebase Project (with Authentication & Cloud Firestore enabled)
+- Strapi CMS v5 (bundled in `./strapi`, uses SQLite via `better-sqlite3` by default in dev)
+- Optional (for testing `firestore.rules` locally): Firebase CLI (`firebase-tools`) and a Java JDK runtime (`java`)
 
 ### 1. Clone & Install Dependencies
 ```bash
@@ -128,19 +129,28 @@ cp .env.example .env.local
    FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
    ```
 
-#### B. Strapi Headless CMS Configuration
-1. Start Strapi (located under `strapi/`):
+#### B. Strapi Headless CMS Configuration (`./strapi`)
+1. Prepare Strapi environment variables:
    ```bash
    cd strapi
+   cp .env.example .env
    npm install
    npm run develop
    ```
-2. In Strapi Admin Dashboard (`http://localhost:1337/admin`):
-   - Go to **Settings** -> **API Tokens** -> **Create new API Token**.
-   - Type: `Full access` or `Custom` (Read/Write on Courses, Lessons, Categories, Instructors, Quizzes).
-   - Copy token into `STRAPI_API_TOKEN` in `.env.local`.
+   On first boot, `./strapi/src/index.ts` seeds sample categories, courses, lessons, and quizzes into SQLite and auto-creates a `nextjs-frontend-token` API token (when running locally with a root `.env.local` present, it also appends `STRAPI_API_TOKEN` to `.env.local`).
+2. Or manage tokens manually in Strapi Admin (`http://localhost:1337/admin`) under **Settings** -> **API Tokens** -> copy into `STRAPI_API_TOKEN` in the root `.env.local`, and ensure `STRAPI_URL=http://localhost:1337` is set.
+3. For local demo testing of paid courses without a payment gateway, set `ENABLE_DEMO_ENROLLMENT=false` (default safe state) or `true` in local `.env.local` (ignored when `NODE_ENV=production`).
 
-#### C. Initial Safe Admin Setup
+#### C. Firestore Security Rules & Firebase Local Emulator
+`firebase.json` configures `firestore.rules` to enforce role-based access (`student`, `instructor`, `admin`), block client self-escalation, and lock server-managed subcollections (`enrollments`, `progress`, `quizAttempts`, `certificates`, `leaderboard`) from client writes (`allow write: if false`).
+
+- Deploy rules to your Firebase project:
+  ```bash
+  firebase deploy --only firestore:rules
+  ```
+- Local emulator note: running `firebase emulators:start --only firestore` requires `firebase-tools` and Java (`java`) on `PATH`. Note that `src/lib/firebase.ts` and `src/lib/server/firebase-admin.ts` target your configured Cloud Firebase project directly by default (no automatic emulator host wiring is active in app code).
+
+#### D. Initial Safe Admin Setup
 To create the initial platform administrator securely:
 1. Register an account through the UI at `/register`.
 2. Verify the email in Firebase Authentication Console.
@@ -157,25 +167,27 @@ To create the initial platform administrator securely:
 
 ## 🧪 Testing & Quality Assurance
 
-### Run Security & Authoritative Engine Tests
-Tests schema validations, role boundaries, CSRF shields, quiz grading, and HTML/media sanitization:
+### Run Security & Unit Tests
+Tests schema validations, role/ownership boundaries, CSRF origin checks, quiz grading, course completion reconciliation, slug/HTML sanitization, and CSV formula escaping:
 ```bash
 npm run test:security
+npm run test:unit
 ```
 
 ### Run End-to-End Browser & Accessibility Smoke Tests
-Executes Playwright browser tests across viewports (360px mobile, 390px mobile, 1440px desktop), dark mode, WCAG 2.1 AA accessibility checks with axe-core, and user interaction flows:
+Builds and serves the Next.js app on port `3100`, then runs Playwright across mobile/desktop viewports, light/dark themes, horizontal overflow checks, runtime error checks, and `axe-core` WCAG 2.1 AA audits:
 ```bash
+npm run build
+npm run start -- -p 3100
+# In a second terminal:
 npm run test:browser
 ```
+(Optionally set `BASE_URL=http://127.0.0.1:3000` if serving on another port.)
 
-### TypeScript Validation
+### Lint, TypeScript & Production Build
 ```bash
+npm run lint
 npm run typecheck
-```
-
-### Production Build
-```bash
 npm run build
 npm run start
 ```
@@ -188,6 +200,4 @@ npm run start
 - **GitHub:** [@ddloi](https://github.com/ddloi)
 - **Email:** [dangdailoi732006@gmail.com](mailto:dangdailoi732006@gmail.com)
 - **LinkedIn:** [ddloi](https://www.linkedin.com/in/ddloi)
-- **Institution:** HUFLIT (Ho Chi Minh City University of Foreign Languages & Information Technology)
-
 - **Institution:** HUFLIT (Ho Chi Minh City University of Foreign Languages & Information Technology)
