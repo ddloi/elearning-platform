@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { signOut, type User as FirebaseUser } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { safeRedirectPath } from '@/lib/security';
 import { firestoreService } from '@/services/firebase/firestore.service';
 
 export const useAuthRedirect = () => {
@@ -24,8 +25,9 @@ export const useAuthRedirect = () => {
       }
 
       // Nếu có redirectUrl hợp lệ, ưu tiên chuyển hướng đến đó
-      if (redirectUrl && redirectUrl.startsWith('/')) {
-        router.push(redirectUrl);
+      const safeUrl = safeRedirectPath(redirectUrl);
+      if (safeUrl) {
+        router.push(safeUrl);
         return;
       }
 
@@ -43,8 +45,9 @@ export const useAuthRedirect = () => {
         throw error;
       }
       // Fallback to dashboard nếu lỗi khác
-      if (redirectUrl && redirectUrl.startsWith('/')) {
-        router.push(redirectUrl);
+      const safeUrl = safeRedirectPath(redirectUrl);
+      if (safeUrl) {
+        router.push(safeUrl);
       } else {
         router.push('/dashboard');
       }

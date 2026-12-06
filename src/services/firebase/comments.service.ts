@@ -1,4 +1,4 @@
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import { 
   collection, 
   addDoc, 
@@ -8,10 +8,8 @@ import {
   query,
   where,
   onSnapshot,
+  runTransaction,
   updateDoc,
-  arrayUnion,
-  arrayRemove,
-  increment
 } from 'firebase/firestore';
 import type { Comment, CommentCreateInput } from '@/types';
 
@@ -35,8 +33,8 @@ export class CommentsService {
       
       // Sort desc by createdAt on client side to avoid needing composite indexes
       comments.sort((a, b) => {
-        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Date.now();
+        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Date.now();
         return timeB - timeA;
       });
       
@@ -66,8 +64,8 @@ export class CommentsService {
 
       // Sort desc by createdAt on client side
       comments.sort((a, b) => {
-        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : Date.now();
+        const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : Date.now();
         return timeB - timeA;
       });
 
@@ -114,25 +112,27 @@ export class CommentsService {
   }
 
   /**
-   * Toggle like for a comment
+   * Toggle like for a comment atomically inside a Firestore transaction.
    */
-  async toggleLikeComment(commentId: string, userId: string, isCurrentlyLiked: boolean): Promise<void> {
+  async toggleLikeComment(commentId: string, userId: string, _isCurrentlyLiked?: boolean): Promise<void> {
+    void _isCurrentlyLiked;
+    const activeUid = auth.currentUser?.uid || userId;
+    if (!activeUid) throw new Error('Vui lòng đăng nhập để thực hiện.');
     try {
       const commentRef = doc(db, this.collectionName, commentId);
-      
-      if (isCurrentlyLiked) {
-        // Unlike
-        await updateDoc(commentRef, {
-          likes: increment(-1),
-          likedBy: arrayRemove(userId)
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(commentRef);
+        if (!snap.exists()) return;
+        const data = snap.data() || {};
+        const currentLikedBy = Array.isArray(data.likedBy) ? (data.likedBy as string[]) : [];
+        const unique = [...new Set(currentLikedBy)];
+        const alreadyLiked = unique.includes(activeUid);
+        const nextLikedBy = alreadyLiked ? unique.filter(id => id !== activeUid) : [...unique, activeUid];
+        tx.update(commentRef, {
+          likedBy: nextLikedBy,
+          likes: nextLikedBy.length,
         });
-      } else {
-        // Like
-        await updateDoc(commentRef, {
-          likes: increment(1),
-          likedBy: arrayUnion(userId)
-        });
-      }
+      });
     } catch (error) {
       console.error('Error toggling like:', error);
       throw error;

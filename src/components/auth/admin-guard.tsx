@@ -15,10 +15,11 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (initialized) {
-      if (!user) {
-        router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+      if (!user || !user.emailVerified) {
+        const search = typeof window !== 'undefined' ? window.location.search : '';
+        router.replace(`/login?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
       } else if (user.role !== 'admin') {
-        router.push(user.role === 'instructor' ? '/instructor' : '/dashboard');
+        router.replace(user.role === 'instructor' ? '/instructor' : '/dashboard');
       }
     }
   }, [user, initialized, router, pathname]);
@@ -31,7 +32,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user || user.role !== 'admin') {
+  if (!user || !user.emailVerified || user.role !== 'admin') {
     return null;
   }
 

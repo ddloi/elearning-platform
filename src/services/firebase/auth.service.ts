@@ -38,13 +38,17 @@ class AuthService {
         credentials.email, 
         credentials.password!
       );
-      
-      await firestoreService.getOrCreateUserProfile(
-        userCredential.user.uid,
-        userCredential.user.email || '',
-        userCredential.user.displayName || 'Học viên',
-        userCredential.user.photoURL || undefined
-      );
+
+      if (!userCredential.user.emailVerified) {
+        try {
+          await sendEmailVerification(userCredential.user);
+        } catch {
+          // Ignore Firebase rate limits on repeated verification sends.
+        } finally {
+          await signOut(auth);
+        }
+        throw new Error('Vui lòng kiểm tra hộp thư email (và mục Spam) để xác minh tài khoản trước khi đăng nhập.');
+      }
 
       const { status } = await firestoreService.getOrCreateUserProfile(
         userCredential.user.uid,
@@ -57,12 +61,6 @@ class AuthService {
       if (status === 'locked') {
         await signOut(auth);
         throw new Error('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.');
-      }
-
-      if (!userCredential.user.emailVerified) {
-        await sendEmailVerification(userCredential.user);
-        await signOut(auth);
-        throw new Error('Vui lòng kiểm tra hộp thư email (và mục Spam) để xác minh tài khoản trước khi đăng nhập.');
       }
       
       return userCredential.user;
@@ -148,6 +146,7 @@ class AuthService {
    */
   async logout(): Promise<void> {
     try {
+      await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => undefined);
       await signOut(auth);
     } catch (error) {
       console.error('Firebase Logout Error:', error);
@@ -166,8 +165,7 @@ class AuthService {
     if (
       code.includes('auth/unauthorized-domain') ||
       code.includes('requests-from-referer') ||
-      code.includes('API_KEY_HTTP_REFERRER_BLOCKED') ||
-      code.includes('blocked')
+      code.includes('API_KEY_HTTP_REFERRER_BLOCKED')
     ) {
       return 'Cổng hoặc tên miền truy cập chưa được cấp quyền trong Firebase (Authorized domains / API Key Referrer). Vui lòng truy cập chính xác tại http://localhost:3000 (không dùng 127.0.0.1 hay cổng khác).';
     }

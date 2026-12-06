@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Shared, side-effect-free authorization and grading rules. */
 export const courseUpdateSchema = z.object({
   title: z.string().trim().min(3).max(200).optional(),
-  slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  slug: z.string().regex(/^[a-z0-9-]{1,160}$/).optional(),
   description: z.string().max(100000).optional(),
   shortDescription: z.string().max(3000).optional(),
   price: z.number().finite().nonnegative().optional(),
@@ -15,7 +15,7 @@ export const courseUpdateSchema = z.object({
 
 export const courseCreateSchema = z.object({
   title: z.string().trim().min(3).max(200),
-  slug: z.string().regex(/^[a-z0-9-]+$/),
+  slug: z.string().regex(/^[a-z0-9-]{1,160}$/),
   description: z.string().trim().min(1).max(100000),
   shortDescription: z.string().max(3000).optional(),
   price: z.number().finite().nonnegative().optional(),
@@ -27,7 +27,7 @@ export const courseCreateSchema = z.object({
 
 export const lessonUpdateSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
-  slug: z.string().regex(/^[a-z0-9-]+$/).optional(),
+  slug: z.string().regex(/^[a-z0-9-]{1,160}$/).optional(),
   content: z.string().max(200000).optional(),
   videoUrl: z.string().max(2000).optional(),
   duration: z.number().int().nonnegative().optional(),
@@ -38,7 +38,7 @@ export const lessonUpdateSchema = z.object({
 
 export const lessonCreateSchema = z.object({
   title: z.string().trim().min(1).max(200),
-  slug: z.string().regex(/^[a-z0-9-]+$/),
+  slug: z.string().regex(/^[a-z0-9-]{1,160}$/),
   content: z.string().max(200000),
   videoUrl: z.string().max(2000).optional(),
   duration: z.number().int().nonnegative().optional(),
@@ -50,7 +50,7 @@ export const lessonCreateSchema = z.object({
 
 export const sendEmailSchema = z.object({
   to: z.email().max(254),
-  subject: z.string().trim().min(1).max(200),
+  subject: z.string().trim().min(1).max(200).refine(v => !/[\r\n]/.test(v), 'Tiêu đề email không hợp lệ.'),
   html: z.string().trim().min(1).max(20000),
 }).strict();
 
@@ -63,6 +63,7 @@ export interface Actor { uid: string; email: string; role: 'student' | 'instruct
 export function resolveActor(uid: string, email: string, verified: boolean, profile: Record<string, unknown>): Actor {
   if (!verified) throw new AccessError('Vui lòng xác minh email trước khi tiếp tục.');
   if (profile.status === 'locked') throw new AccessError('Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.');
+  if (profile.status !== 'active') throw new AccessError('Tài khoản chưa được kích hoạt hoặc đang bị tạm ngưng.');
   const role = profile.role;
   if (role !== 'student' && role !== 'instructor' && role !== 'admin') throw new AccessError('Hồ sơ tài khoản chưa sẵn sàng.');
   return { uid, email, role };
@@ -83,7 +84,123 @@ export function safeId(value: unknown): string {
 }
 
 export function assertSameOrigin(origin: string | null, requestUrl: string): void {
-  if (!origin || origin !== new URL(requestUrl).origin) throw new AccessError('Nguồn yêu cầu không hợp lệ.');
+  if (!origin) throw new AccessError('Nguồn yêu cầu không hợp lệ.');
+  const allowedOrigins = new Set<string>([new URL(requestUrl).origin]);
+  for (const envUrl of [process.env.APP_ORIGIN, process.env.NEXT_PUBLIC_APP_URL]) {
+    if (envUrl) {
+      try {
+        allowedOrigins.add(new URL(envUrl).origin);
+      } catch {
+        // Ignore invalid configured URL
+      }
+    }
+  }
+  if (!allowedOrigins.has(origin)) throw new AccessError('Nguồn yêu cầu không hợp lệ.');
+}
+
+/** Validate a relative client redirect path, blocking external or backslash protocol-relative URLs. */
+export function safeRedirectPath(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || /[\u0000-\u001f\u007f]/.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+const CMS_PATH_RE = /^\/(courses|categories|instructors|lessons|quizzes)(\/[a-zA-Z0-9_-]{1,160})?$/;
+const cmsPaginationSchema = z.object({
+  page: z.number().int().min(1).max(1000).optional(),
+  pageSize: z.number().int().min(1).max(100).optional(),
+}).strict();
+
+const coursesFilterSchema = z.object({
+  $or: z.array(z.union([
+    z.object({ title: z.object({ $containsi: z.string().max(120) }).strict() }).strict(),
+    z.object({ shortDescription: z.object({ $containsi: z.string().max(120) }).strict() }).strict(),
+  ])).max(2).optional(),
+  category: z.object({ slug: z.object({ $eq: z.string().regex(/^[a-z0-9-]{1,160}$/) }).strict() }).strict().optional(),
+  difficulty: z.object({ $eq: z.enum(['beginner', 'intermediate', 'advanced']) }).strict().optional(),
+  slug: z.object({ $eq: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) }).strict().optional(),
+}).strict();
+
+const publicLessonFilterSchema = z.object({
+  slug: z.object({ $eq: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) }).strict().optional(),
+}).strict();
+
+const previewLessonFilterSchema = z.object({
+  slug: z.object({ $eq: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) }).strict().optional(),
+  course: z.object({ documentId: z.object({ $eq: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) }).strict() }).strict().optional(),
+}).strict();
+
+const quizFilterSchema = z.object({
+  id: z.object({ $eq: z.union([z.number().int().positive(), z.string().regex(/^\d{1,20}$/)]) }).strict().optional(),
+}).strict();
+
+const SORT_ALLOWLIST: Record<string, Set<string>> = {
+  courses: new Set(['createdAt:desc', 'totalStudents:desc', 'averageRating:desc', 'price:asc', 'price:desc']),
+  categories: new Set(['name:asc']),
+  lessons: new Set(['order:asc']),
+  instructors: new Set([]),
+  quizzes: new Set([]),
+};
+
+const cmsTopLevelSchema = z.object({
+  filters: z.record(z.string(), z.unknown()).optional(),
+  sort: z.array(z.string().max(64)).max(3).optional(),
+  pagination: cmsPaginationSchema.optional(),
+  publicationState: z.literal('preview').optional(),
+  status: z.enum(['published', 'draft']).optional(),
+  populate: z.unknown().optional(),
+}).strict();
+
+export interface SanitizedCmsQuery {
+  filters?: Record<string, unknown>;
+  sort?: string[];
+  pagination?: { page?: number; pageSize?: number };
+  publicationState?: 'preview';
+}
+
+/** Validate and rebuild CMS query params from an explicit per-endpoint allowlist. */
+export function sanitizeCmsQuery(path: string, rawParams: unknown = {}): SanitizedCmsQuery {
+  const pathMatch = path.match(CMS_PATH_RE);
+  if (!pathMatch) throw new AccessError('Nội dung không hợp lệ.', 400);
+  const resource = pathMatch[1];
+
+  if (rawParams === undefined) return {};
+  if (rawParams === null || typeof rawParams !== 'object' || Array.isArray(rawParams)) {
+    throw new AccessError('Tham số truy vấn không hợp lệ.', 400);
+  }
+
+  const normalizedInput = Object.fromEntries(Object.entries(rawParams).filter(([, v]) => v !== undefined));
+  const top = cmsTopLevelSchema.safeParse(normalizedInput);
+  if (!top.success) throw new AccessError('Tham số truy vấn không hợp lệ.', 400);
+
+  const out: SanitizedCmsQuery = {};
+  if (top.data.publicationState === 'preview') out.publicationState = 'preview';
+  if (top.data.pagination) out.pagination = top.data.pagination;
+
+  if (top.data.sort) {
+    const allowed = SORT_ALLOWLIST[resource];
+    if (!top.data.sort.every(item => allowed.has(item))) {
+      throw new AccessError('Tham số sắp xếp không hợp lệ.', 400);
+    }
+    if (top.data.sort.length > 0) out.sort = top.data.sort;
+  }
+
+  if (top.data.filters) {
+    let parsedFilters: { success: boolean; data?: Record<string, unknown> };
+    if (resource === 'courses') parsedFilters = coursesFilterSchema.safeParse(top.data.filters);
+    else if (resource === 'lessons') {
+      parsedFilters = (out.publicationState === 'preview' ? previewLessonFilterSchema : publicLessonFilterSchema).safeParse(top.data.filters);
+    } else if (resource === 'quizzes') parsedFilters = quizFilterSchema.safeParse(top.data.filters);
+    else parsedFilters = z.object({}).strict().safeParse(top.data.filters);
+
+    if (!parsedFilters.success) throw new AccessError('Bộ lọc truy vấn không hợp lệ.', 400);
+    if (parsedFilters.data && Object.keys(parsedFilters.data).length > 0) {
+      out.filters = parsedFilters.data;
+    }
+  }
+
+  return out;
 }
 
 export function enrollmentMode(price: unknown, demoEnabled: boolean, production: boolean): 'free' | 'demo' {
@@ -106,6 +223,7 @@ export function gradeQuiz(questions: GradingQuestion[], answers: Record<string, 
     totalPoints += points;
     const value = answers[q.id];
     const selected = value === undefined ? [] : Array.isArray(value) ? value : [value];
+    if (!Array.isArray(q.options) || q.options.length === 0) throw new AccessError('Bài kiểm tra chưa được cấu hình đáp án.', 409);
     const options = q.options.map((o, i) => ({ id: o.id ?? i, correct: o.isCorrect === true }));
     if (new Set(selected).size !== selected.length || selected.some(id => !Number.isInteger(id) || !options.some(o => o.id === id))) throw new AccessError('Đáp án không hợp lệ.', 400);
     if (q.type !== 'multiple_choice' && selected.length > 1) throw new AccessError('Câu hỏi chỉ cho phép một đáp án.', 400);
@@ -161,7 +279,9 @@ export function slugifyTitle(title: string): string {
     .trim()
     .replace(/[^a-z0-9\s-]/g, '')
     .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 150)
+    .replace(/-+$/, '');
 }
 
 /** Escape untrusted text before inserting into HTML templates. */

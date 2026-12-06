@@ -27,6 +27,12 @@ export interface LeaderboardUser {
 
 
 class FirestoreService {
+  private profileRequests = new Map<string, Promise<{
+    role: 'admin' | 'instructor' | 'student';
+    status: 'active' | 'locked';
+    name?: string;
+    photoURL?: string | null;
+  }>>();
   /**
    * Fetch a single document by ID
    */
@@ -128,45 +134,74 @@ class FirestoreService {
   async getOrCreateUserProfile(uid: string, email: string, displayName: string, photoURL?: string): Promise<{
     role: 'admin' | 'instructor' | 'student';
     status: 'active' | 'locked';
+    name?: string;
+    photoURL?: string | null;
   }> {
-    try {
-      const docRef = doc(db, 'users', uid);
-      const docSnap = await getDoc(docRef);
+    const inflight = this.profileRequests.get(uid);
+    if (inflight) return inflight;
 
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        
-        // Update photoURL if missing or changed
-        if (photoURL && data.photoURL !== photoURL) {
-          await updateDoc(docRef, { photoURL });
+    const request = (async () => {
+      try {
+        const docRef = doc(db, 'users', uid);
+        const docSnap = await getDoc(docRef);
+
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          const role = (data.role as 'admin' | 'instructor' | 'student') || 'student';
+          const status = (data.status as 'active' | 'locked') || 'active';
+
+          // Only update active profiles to avoid Firestore rule errors for locked accounts
+          if (status === 'active' && photoURL && data.photoURL !== photoURL) {
+            await updateDoc(docRef, { photoURL, updatedAt: serverTimestamp() }).catch(() => undefined);
+          }
+
+          return {
+            role,
+            status,
+            name: (data.name || data.displayName || displayName || 'Học viên') as string,
+            photoURL: (photoURL || data.photoURL || null) as string | null,
+          };
         }
 
-        // If account is locked, we still return the profile so the guard can redirect
-        return {
-          role: (data.role as 'admin' | 'instructor' | 'student') || 'student',
-          status: (data.status as 'active' | 'locked') || 'active',
-        };
+        const resolvedName = displayName || 'Học viên';
+        try {
+          await setDoc(docRef, {
+            uid,
+            email,
+            name: resolvedName,
+            role: 'student',
+            status: 'active',
+            points: 0,
+            photoURL: photoURL || null,
+            completedCourses: 0,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          return { role: 'student' as const, status: 'active' as const, name: resolvedName, photoURL: photoURL || null };
+        } catch (writeErr) {
+          // Concurrent create race: re-read if the document now exists
+          const retrySnap = await getDoc(docRef);
+          if (retrySnap.exists()) {
+            const data = retrySnap.data();
+            return {
+              role: (data.role as 'admin' | 'instructor' | 'student') || 'student',
+              status: (data.status as 'active' | 'locked') || 'active',
+              name: (data.name || data.displayName || resolvedName) as string,
+              photoURL: (data.photoURL || photoURL || null) as string | null,
+            };
+          }
+          throw writeErr;
+        }
+      } catch (error) {
+        console.error('Error in getOrCreateUserProfile:', error);
+        throw new Error('Không thể tải hồ sơ tài khoản. Vui lòng thử lại.');
+      } finally {
+        this.profileRequests.delete(uid);
       }
+    })();
 
-      // New user — create default student profile
-      await setDoc(docRef, {
-        uid,
-        email,
-        name: displayName || 'Học viên',
-        role: 'student',
-        status: 'active',
-        points: 0,
-        photoURL: photoURL || null,
-        completedCourses: 0,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      return { role: 'student', status: 'active' };
-    } catch (error) {
-      console.error('Error in getOrCreateUserProfile:', error);
-      throw new Error('Không thể tải hồ sơ tài khoản. Vui lòng thử lại.');
-    }
+    this.profileRequests.set(uid, request);
+    return request;
   }
 
   /**

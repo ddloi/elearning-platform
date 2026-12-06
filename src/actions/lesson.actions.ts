@@ -52,7 +52,7 @@ export async function createLessonAction(data: CreateLessonData) {
     return { success: true };
   } catch (error: unknown) {
     console.error('Failed to create lesson:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Tạo bài học thất bại' };
+    return { success: false, error: error instanceof AccessError ? error.message : 'Tạo bài học thất bại' };
   }
 }
 
@@ -72,13 +72,13 @@ export async function updateLessonAction(documentId: string, data: Partial<Creat
       ...parsed.data,
       ...(parsed.data.videoUrl !== undefined ? { videoUrl: parsed.data.videoUrl.trim() } : {}),
     };
-    await cmsFetch(`/lessons/${safeId(documentId)}`, {}, 'PUT', payload);
+    await cmsFetch(`/lessons/${safeId(documentId)}`, { status: 'draft' }, 'PUT', payload);
     revalidatePath(`/instructor/courses/${courseId}/lessons`);
     revalidatePublicCms();
     return { success: true };
   } catch (error: unknown) {
     console.error('Failed to update lesson:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Cập nhật bài học thất bại' };
+    return { success: false, error: error instanceof AccessError ? error.message : 'Cập nhật bài học thất bại' };
   }
 }
 
@@ -94,12 +94,12 @@ export async function deleteLessonAction(documentId: string, courseId: string) {
     return { success: true };
   } catch (error: unknown) {
     console.error('Failed to delete lesson:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Xóa bài học thất bại' };
+    return { success: false, error: error instanceof AccessError ? error.message : 'Xóa bài học thất bại' };
   }
 }
 
 async function verifyLessonOwnership(id: string, courseId: string): Promise<void> {
   const course = await ownedCourse(courseId, await requireActor());
-  const { data } = await cmsFetch<{ data: CmsLessonRef }>(`/lessons/${safeId(id)}`, { populate: { course: true } });
+  const { data } = await cmsFetch<{ data: CmsLessonRef }>(`/lessons/${safeId(id)}`, { populate: { course: true }, status: 'draft' });
   if (data?.course?.documentId !== course.documentId) throw new AccessError('Bài học không thuộc khóa học này.');
 }

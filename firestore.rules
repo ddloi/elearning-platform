@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
     function owner(uid) { return signedIn() && request.auth.uid == uid; }
     function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function active() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().status == 'active'; }
@@ -35,8 +35,14 @@ service cloud.firestore {
     match /comments/{id} {
       allow read: if active();
       allow create: if active() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.content is string
+        && request.resource.data.content.size() >= 1
+        && request.resource.data.content.size() <= 4000
         && request.resource.data.isInstructor == (instructor() || admin())
-        && request.resource.data.likes == 0 && request.resource.data.likedBy.size() == 0;
+        && request.resource.data.likedBy is list
+        && request.resource.data.likedBy.size() == 0
+        && request.resource.data.likes == 0
+        && request.resource.data.createdAt == request.time;
       allow update: if active() && (
         ((resource.data.userId == request.auth.uid || admin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['content','updatedAt']))
         || ((instructor() || admin()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replied']))

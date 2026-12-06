@@ -27,7 +27,7 @@ class InstructorApi {
     if (!parsed.success) throw new AccessError('Thông tin khóa học chưa hợp lệ hoặc chứa trường được bảo vệ.', 400);
     const valid = parsed.data;
     const instructors = await cmsFetch<{ data: Array<{ documentId?: string }> }>('/instructors', { filters: { firebaseUid: { $eq: actor.uid } } });
-    const instructorId = actor.role === 'admin' ? valid.instructorId : instructors.data?.[0]?.documentId;
+    const instructorId = valid.instructorId ?? instructors.data?.[0]?.documentId;
     if (!instructorId) throw new AccessError('Tài khoản chưa được liên kết với hồ sơ giảng viên. Vui lòng liên hệ quản trị viên.', 409);
     const payload = {
       title: valid.title,
@@ -40,10 +40,9 @@ class InstructorApi {
       category: valid.categoryId,
       instructor: instructorId,
       isPublished: false,
-      publishedAt: null,
     };
 
-    const response = await cmsFetch<{ data: Course }>('/courses', {}, 'POST', payload);
+    const response = await cmsFetch<{ data: Course }>('/courses', { status: 'draft' }, 'POST', payload);
     return response.data;
   }
 
@@ -73,7 +72,7 @@ class InstructorApi {
     const valid = parsed.data;
     const actor = await requireActor();
     const id = safeId(documentId);
-    await ownedCourse(id, actor);
+    const existing = await ownedCourse(id, actor);
     if (valid.isPublished !== undefined) requireRole(actor, ['admin']);
     const { categoryId, ...rest } = valid;
     const payload = {
@@ -81,7 +80,14 @@ class InstructorApi {
       ...(categoryId !== undefined ? { category: categoryId } : {}),
     };
 
-    const response = await cmsFetch<{ data: Course }>(`/courses/${id}`, {}, 'PUT', payload);
+    if (typeof valid.isPublished === 'boolean') {
+      await cmsFetch<{ data: Course }>(`/courses/${id}`, { status: 'draft' }, 'PUT', payload);
+      const toggled = await cmsFetch<{ data: Course }>(`/courses/${id}/${valid.isPublished ? 'publish' : 'unpublish'}`, {}, 'POST', {});
+      revalidatePublicCms();
+      return toggled.data;
+    }
+
+    const response = await cmsFetch<{ data: Course }>(`/courses/${id}`, { status: existing.isPublished ? 'published' : 'draft' }, 'PUT', payload);
     revalidatePublicCms();
     return response.data;
   }

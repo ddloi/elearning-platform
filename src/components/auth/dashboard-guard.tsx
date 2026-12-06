@@ -19,9 +19,9 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!initialized) return;
 
-    if (!user) {
-      // Not logged in, redirect to login and save the attempted URL
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+    if (!user || !user.emailVerified) {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(`/login?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
     } else if (user.role === 'admin') {
       router.replace('/admin');
     } else if (user.role === 'instructor') {
@@ -39,7 +39,7 @@ export function DashboardGuard({ children }: { children: React.ReactNode }) {
   }
 
   // Block access for non-students
-  if (!user || user.role === 'admin' || user.role === 'instructor') {
+  if (!user || !user.emailVerified || user.role === 'admin' || user.role === 'instructor') {
     return null;
   }
 

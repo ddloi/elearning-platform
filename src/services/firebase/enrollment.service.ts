@@ -81,15 +81,19 @@ class EnrollmentService {
     try {
       const enrollmentRef = doc(db, 'users', uid, 'enrollments', courseId);
       const snap = await getDoc(enrollmentRef);
-      if (snap.exists()) return true;
+      if (snap.exists() && ['active', 'completed'].includes(String(snap.data()?.status || ''))) {
+        return true;
+      }
     } catch {
-      // Fall through to demo local enrollment check only if Firestore read failed or wasn't recorded.
+      // Check local demo enrollment storage below before failing.
     }
     try {
       if (typeof window !== 'undefined') {
         return localStorage.getItem(`eduflow:enrollment:${uid}:${courseId}`) === 'active';
       }
-    } catch {}
+    } catch {
+      // Storage unavailable
+    }
     return false;
   }
 
@@ -99,32 +103,47 @@ class EnrollmentService {
   async getCourseProgress(uid: string, courseId: string): Promise<CourseProgress | null> {
     if (!uid) return null;
     let progress: CourseProgress | null = null;
+    let firestoreError: unknown = null;
+    let hasLocalEnrollment = false;
+    let hasLocalProgress = false;
+
     try {
       const progressRef = doc(db, 'users', uid, 'progress', courseId);
       const snap = await getDoc(progressRef);
       if (snap.exists()) {
         progress = snap.data() as CourseProgress;
       }
-    } catch {}
+    } catch (error) {
+      firestoreError = error;
+    }
     try {
       if (typeof window !== 'undefined') {
+        hasLocalEnrollment = localStorage.getItem(`eduflow:enrollment:${uid}:${courseId}`) === 'active';
         const local = localStorage.getItem(`eduflow:progress:${uid}:${courseId}`);
         if (local) {
+          hasLocalProgress = true;
           const parsed = JSON.parse(local) as Partial<CourseProgress>;
           if (progress) {
-            const merged = new Set([...progress.completedLessons, ...(parsed.completedLessons || [])]);
+            const existingCompleted = Array.isArray(progress.completedLessons) ? progress.completedLessons : [];
+            const localCompleted = Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [];
+            const merged = new Set([...existingCompleted, ...localCompleted]);
             progress = { ...progress, completedLessons: [...merged] };
           } else {
             progress = {
               courseId,
-              completedLessons: parsed.completedLessons || [],
+              completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
               currentLessonId: parsed.currentLessonId || '',
-              lastAccessedAt: serverTimestamp(),
+              lastAccessedAt: parsed.lastAccessedAt || new Date().toISOString(),
             };
           }
         }
       }
-    } catch {}
+    } catch {
+      // Storage unavailable
+    }
+    if (firestoreError && !progress && !hasLocalProgress && !hasLocalEnrollment) {
+      throw firestoreError;
+    }
     return progress || {
       courseId,
       completedLessons: [],
@@ -136,7 +155,12 @@ class EnrollmentService {
   /**
    * Mark a lesson as completed.
    */
-  async markLessonCompleted(uid: string, courseId: string, lessonId: string, options?: { isDemo?: boolean }): Promise<void> {
+  async markLessonCompleted(
+    uid: string,
+    courseId: string,
+    lessonId: string,
+    options?: { isDemo?: boolean; nextLessonSlug?: string }
+  ): Promise<void> {
     if (!uid) throw new Error('Vui lòng đăng nhập.');
     try {
       await authenticatedApi('/api/learning', { action: 'complete', courseSlug: courseId, lessonId });
@@ -145,12 +169,26 @@ class EnrollmentService {
       try {
         if (typeof window !== 'undefined') {
           const key = `eduflow:progress:${uid}:${courseId}`;
-          const existing = JSON.parse(localStorage.getItem(key) || '{"completedLessons":[]}') as { completedLessons?: string[] };
-          const set = new Set<string>(existing.completedLessons || []);
+          const existing = JSON.parse(localStorage.getItem(key) || '{"completedLessons":[]}') as {
+            completedLessons?: string[];
+            currentLessonId?: string;
+          };
+          const set = new Set<string>(Array.isArray(existing.completedLessons) ? existing.completedLessons : []);
           set.add(lessonId);
-          localStorage.setItem(key, JSON.stringify({ ...existing, courseId, completedLessons: [...set] }));
+          localStorage.setItem(
+            key,
+            JSON.stringify({
+              ...existing,
+              courseId,
+              completedLessons: [...set],
+              currentLessonId: options?.nextLessonSlug || existing.currentLessonId || lessonId,
+              lastAccessedAt: new Date().toISOString(),
+            })
+          );
         }
-      } catch {}
+      } catch {
+        // Storage unavailable
+      }
     }
   }
 
@@ -170,19 +208,27 @@ class EnrollmentService {
   async getEnrolledCourses(uid: string): Promise<Enrollment[]> {
     if (!uid) return [];
     const enrollments: Enrollment[] = [];
+    let firestoreError: unknown = null;
     try {
       const enrollmentsRef = collection(db, 'users', uid, 'enrollments');
       const snap = await getDocs(enrollmentsRef);
       snap.forEach(d => {
-        enrollments.push({ id: d.id, ...d.data() } as Enrollment);
+        const data = d.data();
+        if (['active', 'completed'].includes(String(data?.status || ''))) {
+          enrollments.push({ id: d.id, ...data } as Enrollment);
+        }
       });
-    } catch {}
+    } catch (error) {
+      firestoreError = error;
+    }
+    let addedLocal = false;
     try {
       if (typeof window !== 'undefined') {
         const listStr = localStorage.getItem(`eduflow:enrollments:${uid}`) || '[]';
         const list: string[] = JSON.parse(listStr);
         for (const courseId of list) {
           if (!enrollments.some(e => e.courseId === courseId)) {
+            addedLocal = true;
             enrollments.push({
               id: `demo-${courseId}`,
               courseId,
@@ -192,7 +238,12 @@ class EnrollmentService {
           }
         }
       }
-    } catch {}
+    } catch {
+      // Storage unavailable
+    }
+    if (firestoreError && !addedLocal) {
+      throw firestoreError;
+    }
     return enrollments;
   }
 
@@ -202,13 +253,20 @@ class EnrollmentService {
   async getAllProgress(uid: string): Promise<CourseProgress[]> {
     if (!uid) return [];
     const results: CourseProgress[] = [];
+    let firestoreError: unknown = null;
     try {
       const progressRef = collection(db, 'users', uid, 'progress');
       const snap = await getDocs(progressRef);
       snap.forEach(d => results.push(d.data() as CourseProgress));
-    } catch {}
+    } catch (error) {
+      firestoreError = error;
+    }
+    let addedLocal = false;
+    let hasLocalEnrollments = false;
     try {
       if (typeof window !== 'undefined') {
+        const localEnrollList = JSON.parse(localStorage.getItem(`eduflow:enrollments:${uid}`) || '[]') as unknown[];
+        hasLocalEnrollments = Array.isArray(localEnrollList) && localEnrollList.length > 0;
         const prefix = `eduflow:progress:${uid}:`;
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
@@ -216,17 +274,23 @@ class EnrollmentService {
             const parsed = JSON.parse(localStorage.getItem(key) || 'null') as Partial<CourseProgress> | null;
             const courseId = key.slice(prefix.length);
             if (parsed && !results.some(p => p.courseId === courseId)) {
+              addedLocal = true;
               results.push({
                 courseId,
-                completedLessons: parsed.completedLessons || [],
+                completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
                 currentLessonId: parsed.currentLessonId || '',
-                lastAccessedAt: null,
+                lastAccessedAt: parsed.lastAccessedAt || null,
               });
             }
           }
         }
       }
-    } catch {}
+    } catch {
+      // Storage unavailable
+    }
+    if (firestoreError && !addedLocal && !hasLocalEnrollments) {
+      throw firestoreError;
+    }
     return results;
   }
 

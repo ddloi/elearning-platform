@@ -1,5 +1,6 @@
 'use server';
 
+import { AccessError } from '@/lib/security';
 import { instructorApi, type CreateCourseData } from '@/services/api/instructor.api';
 import { revalidatePath } from 'next/cache';
 
@@ -14,7 +15,7 @@ export async function createCourseAction(data: CreateCourseData) {
     return { success: true, course };
   } catch (error: unknown) {
     console.error('Failed to create course:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Tạo khóa học thất bại' };
+    return { success: false, error: error instanceof AccessError ? error.message : 'Tạo khóa học thất bại' };
   }
 }
 
@@ -30,7 +31,7 @@ export async function updateCourseAction(documentId: string, data: Partial<Creat
     return { success: true, course };
   } catch (error: unknown) {
     console.error('Failed to update course:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Cập nhật khóa học thất bại' };
+    return { success: false, error: error instanceof AccessError ? error.message : 'Cập nhật khóa học thất bại' };
   }
 }
 
@@ -45,6 +46,6 @@ export async function deleteCourseAction(documentId: string) {
     return { success: true };
   } catch (error: unknown) {
     console.error('Failed to delete course:', error);
-    return { success: false, error: error instanceof Error ? error.message : 'Xóa khóa học thất bại' };
+    return { success: false, error: error instanceof AccessError ? error.message : 'Xóa khóa học thất bại' };
   }
 }

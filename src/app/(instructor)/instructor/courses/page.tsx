@@ -4,12 +4,22 @@ import { Plus, Edit, Eye, ListVideo } from 'lucide-react';
 import { EmptyState } from '@/components/shared/empty-state';
 import Link from 'next/link';
 import Image from 'next/image';
+import { redirect } from 'next/navigation';
 import { instructorApi } from '@/services/api/instructor.api';
+import { AccessError } from '@/lib/security';
 import { DeleteCourseButton } from './delete-course-button';
 import { getCourseImage } from '@/lib/utils';
 
 export default async function InstructorCoursesPage() {
-  const courses = await instructorApi.getCourses();
+  let courses;
+  try {
+    courses = await instructorApi.getCourses();
+  } catch (error) {
+    if (error instanceof AccessError && (error.status === 401 || error.status === 403)) {
+      redirect('/login?redirect=%2Finstructor%2Fcourses');
+    }
+    throw error;
+  }
 
   return (
     <div className="space-y-6">
@@ -35,7 +45,7 @@ export default async function InstructorCoursesPage() {
       ) : (
         <div className="grid gap-4">
           {courses.map((course) => {
-            const isPublished = course.publishedAt !== null && course.isPublished !== false;
+            const isPublished = course.isPublished === true;
             return (
               <Card key={course.id} className="p-4 flex items-center justify-between border-border/50 shadow-sm">
                 <div className="flex items-center gap-4">

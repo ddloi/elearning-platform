@@ -16,8 +16,9 @@ export function LearnGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!initialized) return;
-    if (!user) {
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+    if (!user || !user.emailVerified) {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      router.replace(`/login?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
     }
   }, [user, initialized, router, pathname]);
 
@@ -29,7 +30,7 @@ export function LearnGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) return null;
+  if (!user || !user.emailVerified) return null;
 
   // Allow all authenticated roles (student, instructor, admin)
   return <>{children}</>;
