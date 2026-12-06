@@ -2,6 +2,7 @@
   "name": "elearning-platform",
   "version": "0.1.0",
   "private": true,
+  "description": "EduFlow — Full-stack online learning platform with Next.js 16, React 19, TypeScript, Tailwind CSS v4, Strapi CMS, and Firebase Auth/Firestore.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

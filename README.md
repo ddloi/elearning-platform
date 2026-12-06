@@ -1,4 +1,4 @@
-# 🎓 EduFlow — Enterprise Online Learning & Course Management Platform
+# 🎓 EduFlow — Online Learning & Course Management Platform
 
 <p align="center">
   <img src="https://img.shields.io/badge/Next.js-16.2-black?style=for-the-badge&logo=next.js&logoColor=white" />
@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  A production-grade, full-stack Learning Management System (LMS) engineered with Next.js App Router, Strapi Headless CMS, and Firebase, developed by <strong>Đặng Đại Lợi (<a href="https://github.com/ddloi">@ddloi</a>)</strong>.
+  A full-stack Learning Management System (LMS) engineered with Next.js App Router, Strapi Headless CMS, and Firebase, developed by <strong>Đặng Đại Lợi (<a href="https://github.com/ddloi">@ddloi</a>)</strong>.
 </p>
 
 ---
